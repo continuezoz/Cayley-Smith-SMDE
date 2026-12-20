@@ -9,7 +9,7 @@ if ~exist(dataDir, 'dir'), mkdir(dataDir); end
 
 res = struct();
 res.env = struct('matlabVersion', version, 'computer', computer, 'timestamp', datestr(now, 31));
-fprintf('=== MATLAB %s â€?R2 Consensus Suite ===\n', version);
+fprintf('=== MATLAB %s - R2 Consensus Suite ===\n', version);
 
 % =========================================================================
 % Exp F: Verify upgraded O((l+m)log(l+m)) shift optimizer (62 configs + multiscale)
@@ -435,7 +435,8 @@ oOn  = struct('tolMode','relative','useFastShift',true,'useExactRho',true,'early
 for ci = 1:size(cases,1)
     nm = cases{ci,1}; A = cases{ci,2}; B = cases{ci,3};
     p = struct('A',A,'B',B,'C',C,'X0',zeros(l,m),'t',tGrid,'seriesTolerance',1e-10);
-    [Xref, ~] = solveSylvesterExpm(p);
+    [Xref, ~] = makeKronRef(p);
+    [XS, mS] = solveSylvesterExpm(p);
     [XD, mD] = solveUnifiedCayleySMDE(p, 'doubling', oOff);
     [XC, mC] = solveUnifiedCayleySMDE(p, 'doubling', oOn);
     [XB, mB] = solveUnifiedCayleySMDE(p, 'block', oOff);
@@ -450,13 +451,15 @@ for ci = 1:size(cases,1)
     end
     wA = max(real(eig((A+A')/2)));
     GT = 0; for u = linspace(0,2,41), GT = max(GT, norm(expm(A*u),2)*norm(expm(B*u),2)); end
-    fprintf('%-16s dep=%.2f k(V)=%-9s w=%+.2f GT=%.2e phi=%.4f n=%d r=%d rc=%d kQA=%.2e RFD_off=%.2e RFD_cont=%.2e RFD_blk=%.2e\n', ...
+    rfdSyl = computeRFD(XS, Xref);
+    fprintf('%-16s dep=%.2f k(V)=%-9s w=%+.2f GT=%.2e phi=%.4f n=%d r=%d rc=%d kQA=%.2e RFD_off=%.2e RFD_cont=%.2e RFD_blk=%.2e RFD_syl=%.2e res_syl=%.2e\n', ...
         nm, depA, kVA_str, wA, GT, mD.phi, mD.truncationOrder, mD.doublingSteps, mC.continueSteps, mD.kappaQA, ...
-        computeRFD(XD,Xref), computeRFD(XC,Xref), computeRFD(XB,Xref));
+        computeRFD(XD,Xref), computeRFD(XC,Xref), computeRFD(XB,Xref), rfdSyl, mS.stationaryResidual);
     out{ci} = struct('name',nm,'specAbscA',max(real(eig(A))),'depA',depA,'kVA',kVA,'kVA_str',kVA_str, ...
         'wA',wA,'GT',GT,'q',mD.q,'phi',mD.phi,'n',mD.truncationOrder,'r',mD.doublingSteps, ...
         'rc',mC.continueSteps,'r_cont',mC.doublingSteps,'kappaQA',mD.kappaQA, ...
-        'rfdOff',computeRFD(XD,Xref),'rfdCont',computeRFD(XC,Xref),'resCont',mC.stationaryResidual,'rfdBlk',computeRFD(XB,Xref));
+        'rfdOff',computeRFD(XD,Xref),'rfdCont',computeRFD(XC,Xref),'resCont',mC.stationaryResidual, ...
+        'rfdBlk',computeRFD(XB,Xref),'rfdSyl',rfdSyl,'resSyl',mS.stationaryResidual);
 end
 end
 
@@ -469,6 +472,23 @@ switch mn
     case 'adi'
         [X, info] = solveAdiExpm(prob, struct('numShifts', 8, 'maxIter', 120));
 end
+end
+
+function [Xref, Xstar] = makeKronRef(prob)
+A = prob.A; B = prob.B; C = prob.C; [l, m] = size(C);
+K = kron(eye(m), A) + kron(B.', eye(l));
+M = [K, C(:); zeros(1, l*m+1)];
+v0 = [prob.X0(:); 1];
+Xref = zeros(l, m, numel(prob.t));
+for k = 1:numel(prob.t)
+    if prob.t(k) == 0
+        Xref(:,:,k) = prob.X0;
+    else
+        vk = expm(prob.t(k) * M) * v0;
+        Xref(:,:,k) = reshape(vk(1:l*m), l, m);
+    end
+end
+Xstar = reshape(-K \ C(:), l, m);
 end
 
 function [Xref, Xstar] = makeSymEigRef(prob)
