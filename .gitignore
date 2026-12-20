@@ -1,0 +1,13 @@
+# MATLAB temporary / large binary outputs
+*.mat
+*.asv
+*.mex*
+*.log
+*.tmp
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
