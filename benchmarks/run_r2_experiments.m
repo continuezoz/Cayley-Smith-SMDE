@@ -626,8 +626,8 @@ As = Aeta - s * eye(12);
 Bs1 = -S{2} + s * eye(2);
 pR1 = struct('A', As, 'B', Bs1, 'C', M{2}, 'X0', PiStat{1}, 't', t1, 'seriesTolerance', 1e-12);
 pR1orig = struct('A', Aeta, 'B', -S{2}, 'C', M{2}, 'X0', PiStat{1}, 't', t1, 'seriesTolerance', 1e-12);
-optsOld = struct('useExactRho', false, 'origA', Aeta, 'origB', -S{2}, 'origC', M{2}, 'earlyStop', false);
-optsNew = struct('useExactRho', true, 'origA', Aeta, 'origB', -S{2}, 'origC', M{2}, 'earlyStop', true);
+optsOld = struct('useExactRho', false, 'origA', Aeta, 'origB', -S{2}, 'origC', M{2}, 'earlyStop', false, 'tolMode', 'absolute');
+optsNew = struct('useExactRho', true, 'origA', Aeta, 'origB', -S{2}, 'origC', M{2}, 'earlyStop', true, 'tolMode', 'absolute');
 
 [Pi1_ref, mSyl1] = solveSylvesterExpm(pR1orig);
 [~, mOld1] = solveUnifiedCayleySMDE(pR1, 'block', optsOld);

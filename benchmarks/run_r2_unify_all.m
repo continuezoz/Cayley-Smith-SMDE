@@ -516,6 +516,7 @@ for di = 1:size(u5Defs, 1)
             if runTerm, solveUnifiedCayleySMDE(p, 'term', oBase); end
             solveUnifiedCayleySMDE(p, 'block', oBase);
             solveUnifiedCayleySMDE(p, 'doubling', oDbl);
+            solveSylvesterExpm(p);
         end
 
         if runTerm

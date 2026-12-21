@@ -241,8 +241,8 @@ As = Aeta - s * eye(12);
 Bs = -S2 + s * eye(2);
 
 probA = struct('A', As, 'B', Bs, 'C', M2, 'X0', zeros(12,2), 't', 0:0.05:600, 'seriesTolerance', 1e-12);
-optsOld = struct('useExactRho', false, 'origA', Aeta, 'origB', -S2, 'origC', M2);
-optsNew = struct('useExactRho', true, 'origA', Aeta, 'origB', -S2, 'origC', M2, 'earlyStop', true);
+optsOld = struct('useExactRho', false, 'origA', Aeta, 'origB', -S2, 'origC', M2, 'tolMode', 'absolute');
+optsNew = struct('useExactRho', true, 'origA', Aeta, 'origB', -S2, 'origC', M2, 'earlyStop', true, 'tolMode', 'absolute');
 [~, mOld] = solveUnifiedCayleySMDE(probA, 'block', optsOld);
 [~, mNewB] = solveUnifiedCayleySMDE(probA, 'block', optsNew);
 [X_D, mNewD] = solveUnifiedCayleySMDE(probA, 'doubling', optsNew);
