@@ -1,13 +1,13 @@
 # Cold-process process-tree peak working set measurement for R2 solvers on MATLAB R2026b.
 # Sums WorkingSet64 over the launcher PID and all descendant MATLAB processes.
-# Usage: powershell -ExecutionPolicy Bypass -File benchmarks\run_r2_memory.ps1
+# Usage: powershell -ExecutionPolicy Bypass -File benchmarks\run_r3_memory.ps1
 
 $matlab = if ($env:MATLAB_EXE) { $env:MATLAB_EXE } else { 'matlab' }
 $rootDir = Split-Path -Parent $PSScriptRoot
 $srcDir = Join-Path $rootDir 'src'
 $dataDir = Join-Path $rootDir 'data'
 if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir | Out-Null }
-$outCsv = Join-Path $dataDir 'r2_memory.csv'
+$outCsv = Join-Path $dataDir 'r3_memory.csv'
 
 "l,m,method,baseline_mib,peak_mib,delta_mib,elapsed_s,exit_code" | Set-Content $outCsv
 

@@ -1,5 +1,5 @@
-function generate_r2_figures()
-%GENERATE_R2_FIGURES Export vector PDFs and 300-dpi PNG previews for JFI R2.
+function generate_r3_figures()
+%GENERATE_R3_FIGURES Export vector PDFs and 300-dpi PNG previews for JFI R2.
 %   Strict zero-occlusion and concise-legend rules enforced.
 
 root = fileparts(fileparts(mfilename('fullpath')));
@@ -9,8 +9,8 @@ pngDir = fullfile(root, 'figures_png');
 if ~exist(pdfDir, 'dir'), mkdir(pdfDir); end
 if ~exist(pngDir, 'dir'), mkdir(pngDir); end
 
-load(fullfile(dataDir, 'r2_results.mat'), 'results');
-cPath = fullfile(dataDir, 'r2_consensus.mat');
+load(fullfile(dataDir, 'r3_results.mat'), 'results');
+cPath = fullfile(dataDir, 'r3_consensus.mat');
 hasConsensus = exist(cPath, 'file') > 0;
 if hasConsensus
     tmpC = load(cPath, 'res');
@@ -74,7 +74,7 @@ end
 lg1 = legend(hAll, {'Doubling', 'Block', 'Term', 'Sylvester+expm', 'ADI+expm', 'Matrix-BDF2', 'Matrix-ROS2', 'ODE'}, ...
     'Orientation', 'horizontal', 'NumColumns', 4, 'Box', 'off', 'FontSize', 8.5);
 lg1.Layout.Tile = 'north';
-exportBoth(fig1, pdfDir, pngDir, 'r2_work_precision');
+exportBoth(fig1, pdfDir, pngDir, 'r3_work_precision');
 
 % =========================================================================
 % Fig 2: Multi-size Scaling & Stage Breakdown (3 panels)
@@ -154,12 +154,12 @@ legend(axC, {'eig+q', 'LU/Schur', 'Series/it', 'expm+prop'}, ...
 lg2 = legend([p1, p2, p3, p4], {'Doubling', 'Block', 'Sylvester+expm', 'ADI+expm'}, ...
     'Orientation', 'horizontal', 'NumColumns', 4, 'Box', 'off', 'FontSize', 8.5);
 lg2.Layout.Tile = 'north';
-exportBoth(fig2, pdfDir, pngDir, 'r2_scaling_and_breakdown');
+exportBoth(fig2, pdfDir, pngDir, 'r3_scaling_and_breakdown');
 
 % =========================================================================
 % Fig 3: Cold-Process Memory Scaling (if CSV exists)
 % =========================================================================
-memCsv = fullfile(dataDir, 'r2_memory.csv');
+memCsv = fullfile(dataDir, 'r3_memory.csv');
 if exist(memCsv, 'file')
     Tmem = readtable(memCsv);
     fig3 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 5.6 3.05]);
@@ -188,7 +188,7 @@ if exist(memCsv, 'file')
     xlabel(axM, 'Matrix dimensions (l \times m)');
     ylim(axM, [0, max(Ymat(:), [], 'omitnan') * 1.25]);
     legend(axM, mDisp, 'Location', 'northoutside', 'NumColumns', 3, 'Box', 'off', 'FontSize', 8.2);
-    exportBoth(fig3, pdfDir, pngDir, 'r2_memory_scaling');
+    exportBoth(fig3, pdfDir, pngDir, 'r3_memory_scaling');
 end
 
 % =========================================================================
@@ -223,7 +223,7 @@ xlim(ax4b, [1e-4, 1e4]); ylim(ax4b, [5e-1, 5e7]);
 lg4 = legend([q1, q2], {'Normal (40\times32)', 'Bidiag-Strong (30\times24)'}, ...
     'Orientation', 'horizontal', 'Box', 'off', 'FontSize', 8.5);
 lg4.Layout.Tile = 'north';
-exportBoth(fig4, pdfDir, pngDir, 'r2_nonnormal_rounding');
+exportBoth(fig4, pdfDir, pngDir, 'r3_nonnormal_rounding');
 
 % =========================================================================
 % Fig 5: Six-Mode Flexible Antenna Two-Switch Transition (2x2)
@@ -277,7 +277,7 @@ xlim(ax5d, [0, 600]); ylim(ax5d, [1e-3, 1e-1]);
 lg5 = legend([la1, la2], {'Algebraic-map replacement', 'SMDE transition'}, ...
     'Orientation', 'horizontal', 'Box', 'off', 'FontSize', 8.8);
 lg5.Layout.Tile = 'north';
-exportBoth(fig5, pdfDir, pngDir, 'r2_antenna_multiswitch');
+exportBoth(fig5, pdfDir, pngDir, 'r3_antenna_multiswitch');
 
 fprintf('All R2 figures exported to %s and %s\n', pdfDir, pngDir);
 end

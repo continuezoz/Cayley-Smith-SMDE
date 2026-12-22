@@ -1,6 +1,6 @@
-function run_r2_experiments()
-%RUN_R2_EXPERIMENTS Complete MATLAB R2026b benchmark suite for JFI Round 2.
-%   Saves all structured results into data/r2_results.mat
+function run_r3_experiments()
+%RUN_R3_EXPERIMENTS Complete MATLAB R2026b benchmark suite for JFI Round 2.
+%   Saves all structured results into data/r3_results.mat
 %   and exports concise CSV summary tables.
 
 root = fileparts(fileparts(mfilename('fullpath')));
@@ -73,8 +73,8 @@ results.exp4 = runBenchmarkAudit(root);
 fprintf('\n=== Exp 5: Six-Mode Flexible Antenna (Two-Switch) ===\n');
 results.exp5 = runAntennaMultiSwitch();
 
-save(fullfile(dataDir, 'r2_results.mat'), 'results', '-v7.3');
-fprintf('\nALL R2 EXPERIMENTS COMPLETED AND SAVED to data/r2_results.mat\n');
+save(fullfile(dataDir, 'r3_results.mat'), 'results', '-v7.3');
+fprintf('\nALL R2 EXPERIMENTS COMPLETED AND SAVED to data/r3_results.mat\n');
 end
 
 % =========================================================================

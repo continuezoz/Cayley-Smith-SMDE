@@ -1,6 +1,6 @@
-function generate_r2_unified_figures()
-%GENERATE_R2_UNIFIED_FIGURES Regenerate all 7 formerly-archived Section 5 figures
-%   from unified MATLAB R2026b data (r2_unified_all.mat & r2_memory_krylov.csv).
+function generate_r3_unified_figures()
+%GENERATE_R3_UNIFIED_FIGURES Regenerate all 7 formerly-archived Section 5 figures
+%   from unified MATLAB R2026b data (r3_unified_all.mat & r3_memory_krylov.csv).
 %   Enforces strict zero-occlusion and concise-legend rules.
 
 root = fileparts(fileparts(mfilename('fullpath')));
@@ -10,8 +10,8 @@ pngDir = fullfile(root, 'figures_png');
 if ~exist(pdfDir, 'dir'), mkdir(pdfDir); end
 if ~exist(pngDir, 'dir'), mkdir(pngDir); end
 
-load(fullfile(dataDir, 'r2_unified_all.mat'), 'u');
-memTbl = readtable(fullfile(dataDir, 'r2_memory_krylov.csv'));
+load(fullfile(dataDir, 'r3_unified_all.mat'), 'u');
+memTbl = readtable(fullfile(dataDir, 'r3_memory_krylov.csv'));
 
 % Consistent publication palette
 cDbl = [0.00, 0.35, 0.70]; % deep blue

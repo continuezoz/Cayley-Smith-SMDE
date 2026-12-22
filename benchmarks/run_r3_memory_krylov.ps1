@@ -1,13 +1,13 @@
 # Cold-process process-tree peak working set measurement for Section 5.2 (Table 5.3, Fig. 5.2).
 # Measures term, block, doubling, EGA-exp, and EBA-exp at 160x128, 320x256, and 640x512 in MATLAB R2026b.
-# Usage: powershell -ExecutionPolicy Bypass -File benchmarks\run_r2_memory_krylov.ps1
+# Usage: powershell -ExecutionPolicy Bypass -File benchmarks\run_r3_memory_krylov.ps1
 
 $matlab = if ($env:MATLAB_EXE) { $env:MATLAB_EXE } else { 'matlab' }
 $rootDir = Split-Path -Parent $PSScriptRoot
 $srcDir = Join-Path $rootDir 'src'
 $dataDir = Join-Path $rootDir 'data'
 if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir | Out-Null }
-$outCsv = Join-Path $dataDir 'r2_memory_krylov.csv'
+$outCsv = Join-Path $dataDir 'r3_memory_krylov.csv'
 
 "l,m,campaign,method,baseline_mib,peak_mib,delta_mib,elapsed_s,status,exit_code" | Set-Content $outCsv
 

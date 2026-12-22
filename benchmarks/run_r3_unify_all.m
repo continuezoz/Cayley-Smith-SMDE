@@ -1,7 +1,7 @@
-function run_r2_unify_all(runMode)
-%RUN_R2_UNIFY_ALL Unified MATLAB R2026b experiment suite for Sections 5.1-5.3, 5.6, 5.7.
+function run_r3_unify_all(runMode)
+%RUN_R3_UNIFY_ALL Unified MATLAB R2026b experiment suite for Sections 5.1-5.3, 5.6, 5.7.
 %   runMode: 'all' (default), 'u123', or 'u45'.
-%   Generates data/r2_unified_all.mat using the single unified Algorithm 1
+%   Generates data/r3_unified_all.mat using the single unified Algorithm 1
 %   (solveUnifiedCayleySMDE.m) with single-LU Cayley formation, fast
 %   O((l+m)log(l+m)) shift selection, exact phi(q) bounds, and scale-invariant
 %   relative target tau_rel.
@@ -15,7 +15,7 @@ addpath(fullfile(root, 'src'));
 dataDir = fullfile(root, 'data');
 if ~exist(dataDir, 'dir'), mkdir(dataDir); end
 
-outPath = fullfile(dataDir, 'r2_unified_all.mat');
+outPath = fullfile(dataDir, 'r3_unified_all.mat');
 if exist(outPath, 'file') && ~strcmp(runMode, 'all')
     tmpLoad = load(outPath, 'u');
     u = tmpLoad.u;
@@ -83,7 +83,7 @@ for camp = 1:2
     u1.(cname) = cStruct;
 end
 u.expU1 = u1;
-outPath = fullfile(dataDir, 'r2_unified_all.mat');
+outPath = fullfile(dataDir, 'r3_unified_all.mat');
 save(outPath, 'u', '-v7.3');
 
 % =========================================================================
@@ -618,7 +618,7 @@ fprintf('  N3 OOM estimates: nVec=%d dense=%.0f GiB sparse=%.3f GiB\n', nVec, de
 
 u.expU5 = struct('defs', {u5Defs}, 'results', {u5Results}, 'errHist', errHist, 'extraBase', extraBase, 'diagN3', diagN3);
 
-outPath = fullfile(dataDir, 'r2_unified_all.mat');
+outPath = fullfile(dataDir, 'r3_unified_all.mat');
 save(outPath, 'u', '-v7.3');
 end % doU45
 fprintf('\n=== Saved all unified R2026b results to %s ===\n', outPath);

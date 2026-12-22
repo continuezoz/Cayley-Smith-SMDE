@@ -1,5 +1,5 @@
-function run_r2_consensus()
-%RUN_R2_CONSENSUS Unified MATLAB R2026b verification & benchmark suite for JFI R2.
+function run_r3_consensus()
+%RUN_R3_CONSENSUS Unified MATLAB R2026b verification & benchmark suite for JFI R2.
 %   Reproduces the unified MATLAB R2026b verification, scaling, work-precision, and stress tests.
 
 root = fileparts(fileparts(mfilename('fullpath')));
@@ -226,8 +226,8 @@ res.expD_wp = runFixedWorkPrecision();
 fprintf('\n=== Exp E: Bidiagonal Nonnormal + Defective Jordan + Built-in Continuation ===\n');
 res.expE_nn = runNonnormalClean();
 
-save(fullfile(dataDir, 'r2_consensus.mat'), 'res', '-v7.3');
-fprintf('\nALL R2 CONSENSUS EXPERIMENTS COMPLETED -> data/r2_consensus.mat\n');
+save(fullfile(dataDir, 'r3_consensus.mat'), 'res', '-v7.3');
+fprintf('\nALL R2 CONSENSUS EXPERIMENTS COMPLETED -> data/r3_consensus.mat\n');
 end
 
 % =========================================================================

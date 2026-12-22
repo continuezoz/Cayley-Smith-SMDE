@@ -1,8 +1,8 @@
-function run_r2_supplements()
+function run_r3_supplements()
 root = fileparts(fileparts(mfilename('fullpath')));
 addpath(fullfile(root, 'src'));
 dataDir = fullfile(root, 'data');
-load(fullfile(dataDir, 'r2_results.mat'), 'results');
+load(fullfile(dataDir, 'r3_results.mat'), 'results');
 
 % 1. Fix Antenna Regime 2 residual/ref check (origB=-S{3}, origC=M{3})
 fprintf('=== 1. Fix Antenna Regime 2 (two-switch) ===\n');
@@ -212,8 +212,8 @@ for g = [1.0, 2.0, 3.0, 4.0]
         g, qS, phiS, bestStep, bestRes, computeRFD(Xtraj, Xref));
 end
 
-save(fullfile(dataDir, 'r2_results.mat'), 'results', '-v7.3');
-fprintf('\nSaved updated r2_results.mat\n');
+save(fullfile(dataDir, 'r3_results.mat'), 'results', '-v7.3');
+fprintf('\nSaved updated r3_results.mat\n');
 end
 
 function E = computeModalEnergy(eta, w, mm)
