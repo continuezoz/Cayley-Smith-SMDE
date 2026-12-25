@@ -237,14 +237,16 @@ lg4.Layout.Tile = 'north';
 exportBoth(fig4, pdfDir, pngDir, 'r3_nonnormal_rounding');
 
 % =========================================================================
-% Fig 5: Six-Mode Flexible Antenna Two-Switch Transition (2x2)
+% Fig 5: Six-Mode Flexible Antenna Two-Switch & Closed-Loop LQR (3x2)
 % =========================================================================
 ant = results.exp5;
 tAll = ant.tAll;
-fig5 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 4.8]);
-tl5 = tiledlayout(fig5, 2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+cl = ant.cl;
+tPost = cl.tPost;
+fig5 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 6.0]);
+tl5 = tiledlayout(fig5, 3, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
-% Panel (a): Mode 1 displacement around Switch 1 & 2
+% Panel (a): Mode 1 displacement across Switch 1 (t = 0 s)
 idxZ1 = (tAll >= -20) & (tAll <= 60);
 ax5a = nexttile(tl5, 1); hold(ax5a, 'on'); grid(ax5a, 'on'); box(ax5a, 'on');
 la1 = plot(ax5a, tAll(idxZ1), ant.etaAll_as(1, idxZ1), '--', 'Color', cBlk, 'LineWidth', 1.25);
@@ -264,28 +266,51 @@ xlabel(ax5b, 'Time t (s)'); ylabel(ax5b, 'Mode-3 disp. a_3');
 title(ax5b, '(b) Mode 3 across switch 2 (t = 300 s)', 'FontWeight', 'normal');
 xlim(ax5b, [280, 360]);
 
-% Panel (c): Total six-mode vibration energy over [0, 600] s
-idxP = tAll >= 0;
+% Panel (c): Closed-loop attitude tracking error e_y(t)
 ax5c = nexttile(tl5, 3); hold(ax5c, 'on'); grid(ax5c, 'on'); box(ax5c, 'on');
-plot(ax5c, tAll(idxP), ant.E_as(idxP), '--', 'Color', cBlk, 'LineWidth', 1.1);
-plot(ax5c, tAll(idxP), ant.E_smde(idxP), '-', 'Color', cDbl, 'LineWidth', 1.2);
+plot(ax5c, tPost, cl.ey_as, '--', 'Color', cBlk, 'LineWidth', 1.2);
+plot(ax5c, tPost, cl.ey_sm, '-', 'Color', cDbl, 'LineWidth', 1.4);
+xline(ax5c, 0, 'k:', 'LineWidth', 0.9);
 xline(ax5c, 300, 'k:', 'LineWidth', 0.9);
-xlabel(ax5c, 'Time t (s)'); ylabel(ax5c, 'Vibration energy $\mathcal{E}(t)$', 'Interpreter', 'latex');
-title(ax5c, '(c) Six-mode vibration energy', 'FontWeight', 'normal');
-xlim(ax5c, [0, 600]);
-ylim(ax5c, [0, max([ant.E_as(idxP), ant.E_smde(idxP)]) * 1.15]);
+xlabel(ax5c, 'Time t (s)'); ylabel(ax5c, 'Tracking error e_y(t)');
+title(ax5c, '(c) Closed-loop output tracking error', 'FontWeight', 'normal');
+xlim(ax5c, [-12, 600]);
+eyPad = max(abs(cl.ey_as)) * 1.15;
+ylim(ax5c, [-eyPad, eyPad]);
 
-% Panel (d): Transient energy amplitude decay on log scale (Regimes 1 & 2)
+% Panel (d): Closed-loop feedback control correction du_fb(t)
 ax5d = nexttile(tl5, 4); hold(ax5d, 'on'); grid(ax5d, 'on'); box(ax5d, 'on');
-semilogy(ax5d, ant.t1, max(sqrt(ant.Ee1), 1e-8), '-', 'Color', cDbl, 'LineWidth', 1.3);
-semilogy(ax5d, ant.t2(2:end), max(sqrt(ant.Ee2), 1e-8), '-', 'Color', cDbl, 'LineWidth', 1.3);
+plot(ax5d, tPost, cl.du_as, '--', 'Color', cBlk, 'LineWidth', 1.15);
+plot(ax5d, tPost, cl.du_sm, '-', 'Color', cDbl, 'LineWidth', 1.4);
+xline(ax5d, 0, 'k:', 'LineWidth', 0.9);
 xline(ax5d, 300, 'k:', 'LineWidth', 0.9);
-xlabel(ax5d, 'Time t (s)'); ylabel(ax5d, 'Transient amp. $\mathcal{E}_e^{1/2}$', 'Interpreter', 'latex');
-title(ax5d, '(d) Free-transient decay (log scale)', 'FontWeight', 'normal');
-set(ax5d, 'YScale', 'log');
-xlim(ax5d, [0, 600]); ylim(ax5d, [1e-3, 1e-1]);
+xlabel(ax5d, 'Time t (s)'); ylabel(ax5d, 'Feedback input \Deltau_{fb}(t)');
+title(ax5d, '(d) Closed-loop feedback control spike', 'FontWeight', 'normal');
+xlim(ax5d, [-12, 600]);
+duPad = max(abs(cl.du_as)) * 1.15;
+ylim(ax5d, [-duPad, duPad]);
 
-lg5 = legend([la1, la2], {'Algebraic-map replacement', 'SMDE transition'}, ...
+% Panel (e): Closed-loop physical six-mode vibration energy over [0, 600] s
+ax5e = nexttile(tl5, 5); hold(ax5e, 'on'); grid(ax5e, 'on'); box(ax5e, 'on');
+plot(ax5e, tPost, cl.E_as_cl, '--', 'Color', cBlk, 'LineWidth', 1.05);
+plot(ax5e, tPost, cl.E_sm_cl, '-', 'Color', cDbl, 'LineWidth', 1.2);
+xline(ax5e, 300, 'k:', 'LineWidth', 0.9);
+xlabel(ax5e, 'Time t (s)'); ylabel(ax5e, 'Vibration energy $\mathcal{E}(t)$', 'Interpreter', 'latex');
+title(ax5e, '(e) Closed-loop six-mode vibration energy', 'FontWeight', 'normal');
+xlim(ax5e, [0, 600]);
+ylim(ax5e, [0, max([cl.E_as_cl, cl.E_sm_cl]) * 1.15]);
+
+% Panel (f): Free-transient energy amplitude decay on log scale (Regimes 1 & 2)
+ax5f = nexttile(tl5, 6); hold(ax5f, 'on'); grid(ax5f, 'on'); box(ax5f, 'on');
+semilogy(ax5f, ant.t1, max(sqrt(ant.Ee1), 1e-8), '-', 'Color', cDbl, 'LineWidth', 1.3);
+semilogy(ax5f, ant.t2(2:end), max(sqrt(ant.Ee2), 1e-8), '-', 'Color', cDbl, 'LineWidth', 1.3);
+xline(ax5f, 300, 'k:', 'LineWidth', 0.9);
+xlabel(ax5f, 'Time t (s)'); ylabel(ax5f, 'Transient amp. $\mathcal{E}_e^{1/2}$', 'Interpreter', 'latex');
+title(ax5f, '(f) Free-transient decay (log scale)', 'FontWeight', 'normal');
+set(ax5f, 'YScale', 'log');
+xlim(ax5f, [0, 600]); ylim(ax5f, [1e-3, 1e-1]);
+
+lg5 = legend([la1, la2], {'Algebraic-map replacement (AS)', 'SMDE transition'}, ...
     'Orientation', 'horizontal', 'Box', 'off', 'FontSize', 8.8);
 lg5.Layout.Tile = 'north';
 exportBoth(fig5, pdfDir, pngDir, 'r3_antenna_multiswitch');

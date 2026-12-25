@@ -94,6 +94,105 @@ fprintf('Peak disp: AS=%.5e SMDE=%.5e | Peak vel: AS=%.5e SMDE=%.5e\n', ...
 fprintf('Peak E: AS=%.5e SMDE=%.5e | Int E [0,600]: AS=%.5f SMDE=%.5f\n', ...
     max(E_as(idxPost)), max(E_smde(idxPost)), intE_as, intE_smde);
 
+% 1b. 14-state closed-loop LQR tracking simulation (Devasia 1997 / Rossi 2008 normal form)
+% Rigid-body attitude channel: ddot(y) = u, combined with NASA-TP-2484 6-mode zero dynamics
+fprintf('\n=== 1b. Closed-Loop LQR Tracking (14-state NASA-TP-2484) ===\n');
+ME_d = zeros(12, 1);
+for i = 1:6
+    ME_d(2*i-1) = mm(i) * w(i)^2;
+    ME_d(2*i)   = mm(i);
+end
+ME = diag(ME_d);
+Axi = [0, 1; 0, 0]; Bxi0 = [0; 1];
+Ap = blkdiag(Axi, Aeta);
+Bp = [Bxi0; Bxi];
+% Mode 2 has b_2 = 0 (strictly decoupled, Pi_i rows 3:4 identically zero), so solve CARE on active 12-state pair
+activeIdx = [1:4, 7:14];
+Aa = Ap(activeIdx, activeIdx);
+Ba = Bp(activeIdx);
+gammaE = 1e5;
+Q_lqr = blkdiag(1, 1, gammaE * ME);
+R_lqr = 1;
+Qa = Q_lqr(activeIdx, activeIdx);
+[Pa, Ka, careRel] = solveCAREBalanced(Aa, Ba, Qa, R_lqr);
+K_lqr = zeros(1, 14);
+K_lqr(activeIdx) = Ka;
+Acl = Ap - Bp * K_lqr;
+Ecl = expm(Acl * 0.05);
+fprintf('CARE rel. residual = %.2e | max Re eig(Acl_active) = %.4f | ||K_lqr||_2 = %.3e\n', ...
+    careRel, max(real(eig(Aa - Ba * Ka))), norm(K_lqr, 2));
+
+% Propagate exact continuous closed-loop error e(t) = x(t) - x_ref(t) on t1=[0,300], t2=[300,600]
+e_as1 = zeros(14, numel(t1));
+e_sm1 = zeros(14, numel(t1));
+e_as1(:,1) = [0; 0; PiStat{1}*v0 - PiStat{2}*v0];
+e_sm1(:,1) = [0; 0; PiStat{1}*v0 - eta1_smde(:,1)];
+for k = 2:numel(t1)
+    e_as1(:,k) = Ecl * e_as1(:,k-1);
+    e_sm1(:,k) = Ecl * e_sm1(:,k-1);
+end
+e_as2 = zeros(14, numel(t2)-1);
+e_sm2 = zeros(14, numel(t2)-1);
+e2_as_init = e_as1(:,end) + [0; 0; (PiStat{2} - PiStat{3}) * vAt300];
+e2_sm_init = e_sm1(:,end) + [0; 0; eta1_smde(:,end) - Pi2_D(:,:,1) * vAt300];
+eTmpA = e2_as_init; eTmpS = e2_sm_init;
+for k = 2:numel(t2)
+    eTmpA = Ecl * eTmpA; e_as2(:,k-1) = eTmpA;
+    eTmpS = Ecl * eTmpS; e_sm2(:,k-1) = eTmpS;
+end
+tPost = [t1, t2(2:end)];
+e_as_all = [e_as1, e_as2];
+e_sm_all = [e_sm1, e_sm2];
+ey_as_cl = e_as_all(1,:); ey_sm_cl = e_sm_all(1,:);
+du_as_cl = -K_lqr * e_as_all; du_sm_cl = -K_lqr * e_sm_all;
+eta_as_cl = [eta1_as, eta2_as] + e_as_all(3:14,:);
+eta_sm_cl = [eta1_smde, eta2_smde] + e_sm_all(3:14,:);
+E_as_cl = computeModalEnergy(eta_as_cl, w, mm);
+E_sm_cl = computeModalEnergy(eta_sm_cl, w, mm);
+intE_as_cl = trapz(tPost, E_as_cl);
+intE_sm_cl = trapz(tPost, E_sm_cl);
+intDu2_as = trapz(tPost, du_as_cl.^2);
+intDu2_sm = trapz(tPost, du_sm_cl.^2);
+
+% Nominal feedforward input peak over [0,600]
+u_ff1 = zeros(1, numel(t1));
+for k = 1:numel(t1), u_ff1(k) = ([-nus(2)^2, 0] * expm(S{2}*t1(k)) * v0); end
+u_ff2 = zeros(1, numel(t2)-1);
+for k = 2:numel(t2), u_ff2(k-1) = ([-nus(3)^2, 0] * expm(S{3}*(t2(k)-300)) * vAt300); end
+u_ff_max = max(abs([u_ff1, u_ff2]));
+
+% 2% settling time of ||e(t)||_2 after Switch 1 and Switch 2
+en1_as = vecnorm(e_as1);
+idx1 = find(en1_as > 0.02 * en1_as(1), 1, 'last');
+if isempty(idx1), ts1_as = 0; else, ts1_as = t1(min(idx1+1, numel(t1))); end
+en2_as = vecnorm([e2_as_init, e_as2]);
+idx2 = find(en2_as > 0.02 * en2_as(1), 1, 'last');
+if isempty(idx2), ts2_as = 0; else, ts2_as = t2(min(idx2+1, numel(t2))) - 300; end
+
+% Independent ode113 cross-check on full 14-state AS error dynamics (Regime 1)
+optsOde = odeset('RelTol', 1e-11, 'AbsTol', 1e-13);
+[~, e1_ode] = ode113(@(~,y) Acl*y, t1, e_as1(:,1), optsOde);
+odeCheckDiff = max(vecnorm(e1_ode.' - e_as1)) / max(vecnorm(e_as1));
+fprintf('CL peak |u_ff| = %.4f\n', u_ff_max);
+fprintf('CL AS  : max|e_y|=%.5e max|du_fb|=%.5e int(du^2)=%.5f ts1=%.2fs ts2=%.2fs E_pk=%.5e intE=%.5f\n', ...
+    max(abs(ey_as_cl)), max(abs(du_as_cl)), intDu2_as, ts1_as, ts2_as, max(E_as_cl), intE_as_cl);
+fprintf('CL SMDE: max|e_y|=%.2e max|du_fb|=%.2e int(du^2)=%.2e E_pk=%.5e intE=%.5f\n', ...
+    max(abs(ey_sm_cl)), max(abs(du_sm_cl)), intDu2_sm, max(E_sm_cl), intE_sm_cl);
+fprintf('CL ode113 cross-check rel. diff (Regime 1 AS) = %.2e\n', odeCheckDiff);
+
+cl = struct('gammaE', gammaE, 'careRel', careRel, 'maxReAct', max(real(eig(Aa - Ba * Ka))), ...
+    'normK', norm(K_lqr, 2), 'u_ff_max', u_ff_max, ...
+    'tPost', tPost, 'ey_as', ey_as_cl, 'ey_sm', ey_sm_cl, ...
+    'du_as', du_as_cl, 'du_sm', du_sm_cl, ...
+    'eNorm_as1', en1_as, 'eNorm_as2', vecnorm(e_as2), ...
+    'eNorm_sm1', vecnorm(e_sm1), 'eNorm_sm2', vecnorm(e_sm2), ...
+    'eta_as_cl', eta_as_cl, 'eta_sm_cl', eta_sm_cl, ...
+    'E_as_cl', E_as_cl, 'E_sm_cl', E_sm_cl, ...
+    'intE_as_cl', intE_as_cl, 'intE_sm_cl', intE_sm_cl, ...
+    'intDu2_as', intDu2_as, 'intDu2_sm', intDu2_sm, ...
+    'ts1_as', ts1_as, 'ts2_as', ts2_as, 'odeCheckDiff', odeCheckDiff, ...
+    'mode2_max', max(max(abs(eta_as_cl(3:4,:)))));
+
 results.exp5 = struct('tAll', tAll, 't1', t1, 't2', t2, ...
     'etaAll_smde', etaAll_smde, 'etaAll_as', etaAll_as, ...
     'E_smde', E_smde, 'E_as', E_as, ...
@@ -104,7 +203,8 @@ results.exp5 = struct('tAll', tAll, 't1', t1, 't2', t2, ...
     'jump1_smde', jump1_smde, 'jump2_smde', jump2_smde, ...
     'mOld1', mOld1, 'mD1', mD1, 'mB1', mB1, 'mT1', mT1, 'mSyl1', mSyl1, 'mD2', mD2, 'mB2', mB2, 'mBdf1', mBdf1, ...
     'tsD', tsD, 'tsB', tsB, 'tsT', tsT, 'tsS', tsS, ...
-    'rfd1_D', rfd1_D, 'rfd1_B', rfd1_B, 'rfd1_T', rfd1_T, 'rfd2_D', rfd2_D, 'rfd2_B', rfd2_B, 'rfd1_bdf', rfd1_bdf);
+    'rfd1_D', rfd1_D, 'rfd1_B', rfd1_B, 'rfd1_T', rfd1_T, 'rfd2_D', rfd2_D, 'rfd2_B', rfd2_B, 'rfd1_bdf', rfd1_bdf, ...
+    'cl', cl);
 
 % 2. Run EBA-exp properly on 100x80 and 200x160
 fprintf('\n=== 2. EBA-exp baseline on 100x80 & 200x160 ===\n');
@@ -133,13 +233,13 @@ for si = 1:2
     results.exp1d{si}.eba_exp = struct('t_median', median(ts), 't_mean', mean(ts), 't_std', std(ts), 'rfd', rfd, 'ok', true);
 end
 
-% 3. Audit N1 (10x48 minij/BCSSTK01)
+% 3. Audit N1 (10x48 minij/BCSSTK01) — search entire Round_2 or E:\Paper for bcsstk01
 fprintf('\n=== 3. Audit N1 (10x48 minij/BCSSTK01) ===\n');
-r1root = fullfile(root, 'data');
+r1root = fullfile(fileparts(fileparts(root)), 'Round_2');
 f = dir(fullfile(r1root, '**', '*bcsstk01*'));
 if isempty(f)
     f = dir(fullfile(r1root, '**', '*.mtx'));
-    fprintf('Found %d .mtx files in data/.\n', numel(f));
+    fprintf('Found %d .mtx files in Round_2.\n', numel(f));
     if ~isempty(f), fprintf('  First: %s\n', fullfile(f(1).folder, f(1).name)); end
 end
 mtxHit = '';
@@ -179,7 +279,7 @@ if ~isempty(mtxHit)
         'renTrm', computeREN(X_Trm, Xeig), 'resTrm', mTrm.stationaryResidual, ...
         'renAdi', computeREN(X_Adi, Xeig), 'resAdi', mAdi.stationaryResidual, 'itAdi', mAdi.iterations);
 else
-    fprintf('bcsstk01.mtx not found in data/.\n');
+    fprintf('bcsstk01.mtx not found in Round_2.\n');
 end
 
 % 4. Verify residual-guided doubling on Jordan-Strong & Jordan-Severe (exact n vs continued doubling)
@@ -238,4 +338,19 @@ for k = 2:size(X, 3)
     d = norm(X(:,:,k) - Xref(:,:,k), 2) / max(norm(Xref(:,:,k), 2), eps);
     if d > ren, ren = d; end
 end
+end
+
+function [P, K, resRel] = solveCAREBalanced(A, B, Q, R)
+% Solve continuous-time algebraic Riccati equation via balanced Hamiltonian Schur.
+n = size(A, 1);
+H = [A, -B * (R \ B'); -Q, -A'];
+[D, Hb] = balance(H);
+[U, T] = schur(Hb, 'real');
+[Us, ~] = ordschur(U, T, 'lhp');
+V = D * Us(:, 1:n);
+P = real(V(n+1:2*n, :) / V(1:n, :));
+P = 0.5 * (P + P');
+K = R \ (B' * P);
+res = A' * P + P * A - P * B * (R \ B') * P + Q;
+resRel = norm(res, 'fro') / max([norm(Q, 'fro'), norm(A' * P, 'fro'), norm(P * B * (R \ B') * P, 'fro'), eps]);
 end

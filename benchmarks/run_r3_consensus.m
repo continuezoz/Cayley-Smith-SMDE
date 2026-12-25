@@ -450,13 +450,14 @@ for ci = 1:size(cases,1)
         if kVA > 1e15, kVA_str = '>1e16'; else, kVA_str = sprintf('%.2e', kVA); end
     end
     wA = max(real(eig((A+A')/2)));
+    pseudoAbscA = computePseudospectralAbscissa(A, 1e-3);
     GT = 0; for u = linspace(0,2,41), GT = max(GT, norm(expm(A*u),2)*norm(expm(B*u),2)); end
     rfdSyl = computeRFD(XS, Xref);
-    fprintf('%-16s dep=%.2f k(V)=%-9s w=%+.2f GT=%.2e phi=%.4f n=%d r=%d rc=%d kQA=%.2e RFD_off=%.2e RFD_cont=%.2e RFD_blk=%.2e RFD_syl=%.2e res_syl=%.2e\n', ...
-        nm, depA, kVA_str, wA, GT, mD.phi, mD.truncationOrder, mD.doublingSteps, mC.continueSteps, mD.kappaQA, ...
+    fprintf('%-16s dep=%.2f k(V)=%-9s w=%+.2f ae=%+.4f GT=%.2e phi=%.4f n=%d r=%d rc=%d kQA=%.2e RFD_off=%.2e RFD_cont=%.2e RFD_blk=%.2e RFD_syl=%.2e res_syl=%.2e\n', ...
+        nm, depA, kVA_str, wA, pseudoAbscA, GT, mD.phi, mD.truncationOrder, mD.doublingSteps, mC.continueSteps, mD.kappaQA, ...
         computeRFD(XD,Xref), computeRFD(XC,Xref), computeRFD(XB,Xref), rfdSyl, mS.stationaryResidual);
     out{ci} = struct('name',nm,'specAbscA',max(real(eig(A))),'depA',depA,'kVA',kVA,'kVA_str',kVA_str, ...
-        'wA',wA,'GT',GT,'q',mD.q,'phi',mD.phi,'n',mD.truncationOrder,'r',mD.doublingSteps, ...
+        'wA',wA,'pseudoAbscA',pseudoAbscA,'GT',GT,'q',mD.q,'phi',mD.phi,'n',mD.truncationOrder,'r',mD.doublingSteps, ...
         'rc',mC.continueSteps,'r_cont',mC.doublingSteps,'kappaQA',mD.kappaQA, ...
         'rfdOff',computeRFD(XD,Xref),'rfdCont',computeRFD(XC,Xref),'resCont',mC.stationaryResidual, ...
         'rfdBlk',computeRFD(XB,Xref),'rfdSyl',rfdSyl,'resSyl',mS.stationaryResidual);
@@ -605,4 +606,38 @@ for k = 2:size(X,3)
     d = norm(X(:,:,k)-Xref(:,:,k),2)/max(norm(Xref(:,:,k),2),eps);
     if d > ren, ren = d; end
 end
+end
+
+function alphaEps = computePseudospectralAbscissa(A, epsVal)
+% Compute epsilon-pseudospectral abscissa via Byers's exact Hamiltonian criterion.
+n = size(A, 1);
+I = eye(n);
+xLo = max(real(eig(A)));
+xHi = max(real(eig((A + A') / 2))) + epsVal + 1e-4;
+grid = linspace(xLo, xHi, 250);
+dx = grid(2) - grid(1);
+idxHit = 1;
+for k = numel(grid):-1:1
+    if hasImagEig(A, grid(k), epsVal, I)
+        idxHit = k;
+        break;
+    end
+end
+lo = grid(idxHit);
+hi = min(xHi, lo + dx);
+for iter = 1:45
+    mid = 0.5 * (lo + hi);
+    if hasImagEig(A, mid, epsVal, I)
+        lo = mid;
+    else
+        hi = mid;
+    end
+end
+alphaEps = 0.5 * (lo + hi);
+end
+
+function tf = hasImagEig(A, x, epsVal, I)
+Ax = A - x * I;
+M = [Ax, epsVal * I; -epsVal * I, -Ax'];
+tf = min(abs(real(eig(M)))) < 1e-8;
 end
