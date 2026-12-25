@@ -233,19 +233,16 @@ for si = 1:2
     results.exp1d{si}.eba_exp = struct('t_median', median(ts), 't_mean', mean(ts), 't_std', std(ts), 'rfd', rfd, 'ok', true);
 end
 
-% 3. Audit N1 (10x48 minij/BCSSTK01) — search entire Round_2 or E:\Paper for bcsstk01
+% 3. Audit N1 (10x48 minij/BCSSTK01) -- load from package data/ directory
 fprintf('\n=== 3. Audit N1 (10x48 minij/BCSSTK01) ===\n');
-r1root = fullfile(fileparts(fileparts(root)), 'Round_2');
-f = dir(fullfile(r1root, '**', '*bcsstk01*'));
-if isempty(f)
-    f = dir(fullfile(r1root, '**', '*.mtx'));
-    fprintf('Found %d .mtx files in Round_2.\n', numel(f));
-    if ~isempty(f), fprintf('  First: %s\n', fullfile(f(1).folder, f(1).name)); end
-end
+directMtx = fullfile(root, 'data', 'bcsstk01.mtx');
 mtxHit = '';
-for k = 1:numel(f)
-    if endsWith(lower(f(k).name), '.mtx') && contains(lower(f(k).name), 'bcsstk01')
-        mtxHit = fullfile(f(k).folder, f(k).name); break;
+if exist(directMtx, 'file') == 2
+    mtxHit = directMtx;
+else
+    f = dir(fullfile(root, '**', '*bcsstk01*.mtx'));
+    if ~isempty(f)
+        mtxHit = fullfile(f(1).folder, f(1).name);
     end
 end
 if ~isempty(mtxHit)
@@ -279,7 +276,7 @@ if ~isempty(mtxHit)
         'renTrm', computeREN(X_Trm, Xeig), 'resTrm', mTrm.stationaryResidual, ...
         'renAdi', computeREN(X_Adi, Xeig), 'resAdi', mAdi.stationaryResidual, 'itAdi', mAdi.iterations);
 else
-    fprintf('bcsstk01.mtx not found in Round_2.\n');
+    fprintf('bcsstk01.mtx not found under package data/.\n');
 end
 
 % 4. Verify residual-guided doubling on Jordan-Strong & Jordan-Severe (exact n vs continued doubling)
