@@ -131,7 +131,7 @@ chatNorm = norm(Chat, 'fro');
 normC = max(norm(C, 'fro'), eps);
 if tolMode == "relative"
     % Scale-invariant relative target: guarantees both r_n <= eps and
-    % max_t ||E(t)||_F / ||X_*||_F <= eps in exact arithmetic (Proposition 3.4).
+    % max_t ||E(t)||_F / ||X_*||_F <= eps in exact arithmetic (Proposition 3.5).
     scaleAB = max(norm(A, 'fro') + norm(B, 'fro'), eps);
     tau = (tol / (1 + ampFactor)) * (normC / scaleAB);
 else

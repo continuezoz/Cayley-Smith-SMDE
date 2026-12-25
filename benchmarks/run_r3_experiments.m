@@ -451,25 +451,39 @@ for kind = 1:2
     end
     [qStar, ~] = optimalJointCayleyShiftFast(prob.A, prob.B);
     [Xref, ~] = solveSylvesterExpm(prob);
-    kQA = zeros(size(ratios)); rfdArr = zeros(size(ratios)); resArr = zeros(size(ratios));
+    kQA = zeros(size(ratios));
+    rfdOff = zeros(size(ratios)); resOff = zeros(size(ratios));
+    rfdCont = zeros(size(ratios)); resCont = zeros(size(ratios));
     phiArr = zeros(size(ratios)); nArr = zeros(size(ratios));
     for k = 1:numel(ratios)
         qk = qStar * ratios(k);
-        ok = struct('cayleyShift', qk, 'useExactRho', true, 'earlyStop', false, 'computeCond', true, 'maxSeriesOrder', 1e8);
+        okOff = struct('cayleyShift', qk, 'useExactRho', true, 'tolMode', 'relative', ...
+            'earlyStop', false, 'residualContinue', false, 'computeCond', true, 'maxSeriesOrder', 1e8);
+        okCont = struct('cayleyShift', qk, 'useExactRho', true, 'tolMode', 'relative', ...
+            'earlyStop', false, 'residualContinue', true, 'maxContinueSteps', 8, ...
+            'computeCond', true, 'maxSeriesOrder', 1e8);
         try
-            [XD, info] = solveUnifiedCayleySMDE(prob, 'doubling', ok);
-            kQA(k) = info.kappaQA;
-            rfdArr(k) = computeRFD(XD, Xref);
-            resArr(k) = info.stationaryResidual;
-            phiArr(k) = info.phi;
-            nArr(k) = info.truncationOrder;
+            [XOff, infoOff] = solveUnifiedCayleySMDE(prob, 'doubling', okOff);
+            [XCont, infoCont] = solveUnifiedCayleySMDE(prob, 'doubling', okCont);
+            kQA(k) = infoOff.kappaQA;
+            rfdOff(k) = computeRFD(XOff, Xref);
+            resOff(k) = infoOff.stationaryResidual;
+            rfdCont(k) = computeRFD(XCont, Xref);
+            resCont(k) = infoCont.stationaryResidual;
+            phiArr(k) = infoOff.phi;
+            nArr(k) = infoOff.truncationOrder;
         catch
-            kQA(k) = NaN; rfdArr(k) = NaN; resArr(k) = NaN; phiArr(k) = NaN; nArr(k) = NaN;
+            kQA(k) = NaN; rfdOff(k) = NaN; resOff(k) = NaN;
+            rfdCont(k) = NaN; resCont(k) = NaN; phiArr(k) = NaN; nArr(k) = NaN;
         end
     end
-    out.(tag) = struct('ratios', ratios, 'qStar', qStar, 'kQA', kQA, 'rfd', rfdArr, 'res', resArr, 'phi', phiArr, 'n', nArr);
-    fprintf('[%s] q*=%.4f | min_res=%.2e max_res=%.2e | min_kQA=%.2e max_kQA=%.2e\n', ...
-        tag, qStar, min(resArr), max(resArr), min(kQA), max(kQA));
+    out.(tag) = struct('ratios', ratios, 'qStar', qStar, 'kQA', kQA, ...
+        'rfd', rfdCont, 'res', resCont, ...
+        'rfd_off', rfdOff, 'res_off', resOff, ...
+        'rfd_cont', rfdCont, 'res_cont', resCont, ...
+        'phi', phiArr, 'n', nArr);
+    fprintf('[%s] q*=%.4f | off=[%.2e, %.2e] | cont=[%.2e, %.2e] | kQA=[%.2e, %.2e]\n', ...
+        tag, qStar, min(resOff), max(resOff), min(resCont), max(resCont), min(kQA), max(kQA));
 end
 
 % 3c. Large-imaginary complex spectrum shift comparison

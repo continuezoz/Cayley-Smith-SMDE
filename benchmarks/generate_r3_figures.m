@@ -194,15 +194,22 @@ end
 % =========================================================================
 % Fig 4: Rounding-Error & Conditioning Sensitivity across q / q*
 % =========================================================================
-fig4 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 6.8 3.05]);
+fig4 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 6.8 3.2]);
 tl4 = tiledlayout(fig4, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
 rn = results.exp3.round_normal;
 rnn = results.exp3.round_nonnormal;
+rnRes = rn.res;
+if isfield(rn, 'res_cont'), rnRes = rn.res_cont; end
+rnnOff = rnn.res;
+rnnCont = rnn.res;
+if isfield(rnn, 'res_off'), rnnOff = rnn.res_off; end
+if isfield(rnn, 'res_cont'), rnnCont = rnn.res_cont; end
 
 ax4a = nexttile(tl4, 1); hold(ax4a, 'on'); grid(ax4a, 'on'); box(ax4a, 'on');
-q1 = loglog(ax4a, rn.ratios, rn.res, 'o-', 'Color', cDbl, 'LineWidth', 1.4, 'MarkerSize', 4.5, 'MarkerFaceColor', cDbl);
-q2 = loglog(ax4a, rnn.ratios, rnn.res, 's-', 'Color', cBlk, 'LineWidth', 1.4, 'MarkerSize', 4.5);
+q1 = loglog(ax4a, rn.ratios, rnRes, 'o-', 'Color', cDbl, 'LineWidth', 1.4, 'MarkerSize', 4.5, 'MarkerFaceColor', cDbl);
+q2 = loglog(ax4a, rnn.ratios, rnnOff, 's--', 'Color', cBlk, 'LineWidth', 1.3, 'MarkerSize', 4.5);
+q3 = loglog(ax4a, rnn.ratios, rnnCont, 'd-', 'Color', cAdi, 'LineWidth', 1.4, 'MarkerSize', 4.5, 'MarkerFaceColor', cAdi);
 xline(ax4a, 1, 'k--', 'LineWidth', 0.9);
 set(ax4a, 'XScale', 'log', 'YScale', 'log');
 xlabel(ax4a, 'Shift ratio q / q^*');
@@ -220,8 +227,8 @@ ylabel(ax4b, '\kappa_2(qI - A)');
 title(ax4b, '(b) Cayley matrix conditioning', 'FontWeight', 'normal');
 xlim(ax4b, [1e-4, 1e4]); ylim(ax4b, [5e-1, 5e7]);
 
-lg4 = legend([q1, q2], {'Normal (40\times32)', 'Bidiag-Strong (30\times24)'}, ...
-    'Orientation', 'horizontal', 'Box', 'off', 'FontSize', 8.5);
+lg4 = legend([q1, q2, q3], {'Normal', 'Bidiag-Strong (unassisted)', 'Bidiag-Strong (continued)'}, ...
+    'Orientation', 'horizontal', 'NumColumns', 3, 'Box', 'off', 'FontSize', 8.2);
 lg4.Layout.Tile = 'north';
 exportBoth(fig4, pdfDir, pngDir, 'r3_nonnormal_rounding');
 
