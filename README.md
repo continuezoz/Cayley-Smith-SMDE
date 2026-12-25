@@ -59,7 +59,7 @@ generate_r3_unified_figures();
 ```
 
 ## Baseline Solver Settings Summary
-- **Unified Algorithm 1 (`term`/`block`/`doubling`):** Single LU factorization per coefficient matrix; exact $O((l+m)\log(l+m))$ joint shift optimizer; exact $\phi(q)$ bound ($M_D=1$ default); scale-invariant target $\tau_{\mathrm{rel}}$; `residualContinue=true` for `doubling` (`maxContinueSteps=8`).
+- **Unified Algorithm 1 (`term`/`block`/`doubling`):** Single LU factorization per coefficient matrix; exact $O((l+m)\log(l+m))$ joint shift optimizer; exact $\phi(q)$ bound ($M_D=1$ default); scale-invariant target $\tau_{\mathrm{rel}}$; optional `residualContinue=true` for `doubling` (`false` by code default; enabled via `opts` with `maxContinueSteps=8` in benchmarks).
 - **Bartels--Stewart:** MATLAB `sylvester(A, B, -C)` followed by `expm(A*dt)` / `expm(B*dt)` propagation.
 - **Multi-shift ADI:** Dense Simoncini (2016) formulation with Penzl-style cyclic shifts (`numShifts=8`, `12` on N1 audit).
 - **Matrix-form BDF2 / ROS2:** Real Schur forms precomputed once (`schur(A,'real')`, `schur(B,'real')`), solving shifted Sylvester steps in Schur coordinates so principal storage is $O(l^2+m^2+lm)$.

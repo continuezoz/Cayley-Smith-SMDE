@@ -4,7 +4,11 @@ function generate_r3_figures()
 
 root = fileparts(fileparts(mfilename('fullpath')));
 dataDir = fullfile(root, 'data');
-pdfDir = fullfile(fileparts(root), '01_Paper', 'figures');
+if exist(fullfile(fileparts(root), '01_Paper'), 'dir')
+    pdfDir = fullfile(fileparts(root), '01_Paper', 'figures');
+else
+    pdfDir = fullfile(root, 'figures');
+end
 pngDir = fullfile(root, 'figures_png');
 if ~exist(pdfDir, 'dir'), mkdir(pdfDir); end
 if ~exist(pngDir, 'dir'), mkdir(pngDir); end

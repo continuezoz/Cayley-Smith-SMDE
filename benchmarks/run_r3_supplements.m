@@ -133,7 +133,8 @@ for si = 1:2
     results.exp1d{si}.eba_exp = struct('t_median', median(ts), 't_mean', mean(ts), 't_std', std(ts), 'rfd', rfd, 'ok', true);
 end
 
-% 3. Audit N1 (10x48 minij/BCSSTK01)\nfprintf('\n=== 3. Audit N1 (10x48 minij/BCSSTK01) ===\n');
+% 3. Audit N1 (10x48 minij/BCSSTK01)
+fprintf('\n=== 3. Audit N1 (10x48 minij/BCSSTK01) ===\n');
 r1root = fullfile(root, 'data');
 f = dir(fullfile(r1root, '**', '*bcsstk01*'));
 if isempty(f)

@@ -37,7 +37,7 @@ nsSizes = [100, 80; 200, 160; 400, 320; 640, 512; 800, 640; 1000, 800];
 results.exp1b = runScalingFamily(nsSizes, 'nonsym_real', 1e-10);
 
 % =========================================================================
-% Exp 1c: Strongly Rectangular Dense (l >> m) �?Block vs Doubling
+% Exp 1c: Strongly Rectangular Dense (l >> m) -- Block vs Doubling
 % =========================================================================
 fprintf('\n=== Exp 1c: Strongly Rectangular Dense (l >> m) ===\n');
 rectSizes = [400, 8; 600, 10; 1000, 12; 1200, 16];
