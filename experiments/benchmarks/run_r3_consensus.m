@@ -2,10 +2,11 @@ function run_r3_consensus()
 %RUN_R3_CONSENSUS Unified MATLAB R2026b verification & benchmark suite for JFI R2.
 %   Reproduces the unified MATLAB R2026b verification, scaling, work-precision, and stress tests.
 
-root = fileparts(fileparts(mfilename('fullpath')));
-addpath(fullfile(root, 'src'));
-dataDir = fullfile(root, 'data');
-if ~exist(dataDir, 'dir'), mkdir(dataDir); end
+root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+addpath(genpath(fullfile(root, 'src')));
+mtxDir = fullfile(root, 'data', 'matrices');
+resultsDir = fullfile(root, 'data', 'results');
+if ~exist(resultsDir, 'dir'), mkdir(resultsDir); end
 
 res = struct();
 res.env = struct('matlabVersion', version, 'computer', computer, 'timestamp', datestr(now, 31));
@@ -46,7 +47,7 @@ res.shiftCheck = struct('maxDphi', maxDphi, 'maxDq', maxDq, 'qMS', qMS, 'pMS', p
 % Exp A: Forensic bcsstk01.mtx N1 (10x48) audit (abs vs rel vs eigs ref)
 % =========================================================================
 fprintf('\n=== Exp A: bcsstk01.mtx N1 (10x48) Audit ===\n');
-mtxPath = fullfile(dataDir, 'bcsstk01.mtx');
+mtxPath = fullfile(mtxDir, 'bcsstk01.mtx');
 B = -full(readMatrixMarket(mtxPath));
 A = -gallery('minij', 10);
 [VA, DA] = eig(A); [VB, DB] = eig(B);
@@ -226,8 +227,8 @@ res.expD_wp = runFixedWorkPrecision();
 fprintf('\n=== Exp E: Bidiagonal Nonnormal + Defective Jordan + Built-in Continuation ===\n');
 res.expE_nn = runNonnormalClean();
 
-save(fullfile(dataDir, 'r3_consensus.mat'), 'res', '-v7.3');
-fprintf('\nALL R2 CONSENSUS EXPERIMENTS COMPLETED -> data/r3_consensus.mat\n');
+save(fullfile(resultsDir, 'r3_consensus.mat'), 'res', '-v7.3');
+fprintf('\nALL R2 CONSENSUS EXPERIMENTS COMPLETED -> data/results/r3_consensus.mat\n');
 end
 
 % =========================================================================

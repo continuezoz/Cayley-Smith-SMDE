@@ -1,8 +1,10 @@
 function run_r3_supplements()
-root = fileparts(fileparts(mfilename('fullpath')));
-addpath(fullfile(root, 'src'));
-dataDir = fullfile(root, 'data');
-resPath = fullfile(dataDir, 'r3_results.mat');
+root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+addpath(genpath(fullfile(root, 'src')));
+mtxDir = fullfile(root, 'data', 'matrices');
+resultsDir = fullfile(root, 'data', 'results');
+if ~exist(resultsDir, 'dir'), mkdir(resultsDir); end
+resPath = fullfile(resultsDir, 'r3_results.mat');
 standaloneMode = (exist(resPath, 'file') ~= 2);
 if standaloneMode
     fprintf('Note: %s not found; running in standalone mode.\n', resPath);
@@ -242,7 +244,7 @@ end
 
 % 3. Audit N1 (10x48 minij/BCSSTK01) -- load from package data/ directory
 fprintf('\n=== 3. Audit N1 (10x48 minij/BCSSTK01) ===\n');
-directMtx = fullfile(root, 'data', 'bcsstk01.mtx');
+directMtx = fullfile(mtxDir, 'bcsstk01.mtx');
 mtxHit = '';
 if exist(directMtx, 'file') == 2
     mtxHit = directMtx;
@@ -318,7 +320,7 @@ for g = [1.0, 2.0, 3.0, 4.0]
 end
 
 if standaloneMode
-    outPath = fullfile(dataDir, 'r3_supplements_standalone.mat');
+    outPath = fullfile(resultsDir, 'r3_supplements_standalone.mat');
     save(outPath, 'results', '-v7.3');
     fprintf('\nSaved standalone results to %s\n', outPath);
 else

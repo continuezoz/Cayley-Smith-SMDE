@@ -10,10 +10,10 @@ function out = run_r3_final_closure()
 %   Saves results strictly to data/r3_final_closure.mat (does not overwrite
 %   r3_results.mat or r3_consensus.mat).
 
-root = fileparts(fileparts(mfilename('fullpath')));
-addpath(fullfile(root, 'src'));
-dataDir = fullfile(root, 'data');
-if ~exist(dataDir, 'dir'), mkdir(dataDir); end
+root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+addpath(genpath(fullfile(root, 'src')));
+resultsDir = fullfile(root, 'data', 'results');
+if ~exist(resultsDir, 'dir'), mkdir(resultsDir); end
 
 out = struct();
 out.env = struct('matlabVersion', version, 'computer', computer, 'timestamp', datestr(now, 31));
@@ -223,8 +223,8 @@ out.switched5 = struct( ...
     'speedupVsSchur', median(tSwSchur)/median(tSwDbl), ...
     'diffSchurVsSyl', diffSchurVsSyl, 'diffDblVsSyl', diffDblVsSyl);
 
-save(fullfile(dataDir, 'r3_final_closure.mat'), 'out', '-v7.3');
-fprintf('\nSAVED to data/r3_final_closure.mat\n');
+save(fullfile(resultsDir, 'r3_final_closure.mat'), 'out', '-v7.3');
+fprintf('\nSAVED to data/results/r3_final_closure.mat\n');
 end
 
 function ritz = arnoldiRitzLocal(M, k)

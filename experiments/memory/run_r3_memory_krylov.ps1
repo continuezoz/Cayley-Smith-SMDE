@@ -1,13 +1,13 @@
 # Cold-process process-tree peak working set measurement for Section 5.2 (Table 5.3, Fig. 5.2).
 # Measures term, block, doubling, EGA-exp, and EBA-exp at 160x128, 320x256, and 640x512 in MATLAB R2026b.
-# Usage: powershell -ExecutionPolicy Bypass -File benchmarks\run_r3_memory_krylov.ps1
+# Usage: powershell -ExecutionPolicy Bypass -File experiments\memory\run_r3_memory_krylov.ps1
 
 $matlab = if ($env:MATLAB_EXE) { $env:MATLAB_EXE } else { 'matlab' }
-$rootDir = Split-Path -Parent $PSScriptRoot
+$rootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $srcDir = Join-Path $rootDir 'src'
-$dataDir = Join-Path $rootDir 'data'
-if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir | Out-Null }
-$outCsv = Join-Path $dataDir 'r3_memory_krylov.csv'
+$resultsDir = Join-Path (Join-Path $rootDir 'data') 'results'
+if (-not (Test-Path $resultsDir)) { New-Item -ItemType Directory -Path $resultsDir | Out-Null }
+$outCsv = Join-Path $resultsDir 'r3_memory_krylov.csv'
 
 "l,m,campaign,method,baseline_mib,peak_mib,delta_mib,elapsed_s,status,exit_code" | Set-Content $outCsv
 
@@ -56,7 +56,7 @@ foreach ($camp in @('primary', 'reproduction')) {
         $l = $cfg.l
         $m = $cfg.m
         foreach ($meth in $mList) {
-            $cmd = "addpath('$srcEsc'); p=buildScalingCase('scaling_${l}x${m}_r2_T2'); p.seriesTolerance=1e-10; p.egaExpOptions=struct('maxSteps',30,'residualTolerance',1e-8,'maxWallTime',60); p.ebaExpOptions=struct('maxArnoldiSteps',70,'residualTolerance',1e-8,'quadratureRelTol',1e-10,'quadratureAbsTol',1e-12,'svdRelativeTolerance',1e-12,'materializeOutput',true); fprintf('MEM_READY\n'); pause(1.2); t0=tic; "
+            $cmd = "addpath(genpath('$srcEsc')); p=buildScalingCase('scaling_${l}x${m}_r2_T2'); p.seriesTolerance=1e-10; p.egaExpOptions=struct('maxSteps',30,'residualTolerance',1e-8,'maxWallTime',60); p.ebaExpOptions=struct('maxArnoldiSteps',70,'residualTolerance',1e-8,'quadratureRelTol',1e-10,'quadratureAbsTol',1e-12,'svdRelativeTolerance',1e-12,'materializeOutput',true); fprintf('MEM_READY\n'); pause(1.2); t0=tic; "
             switch ($meth) {
                 'term'     { $cmd += "solveUnifiedCayleySMDE(p,'term',struct('useFastShift',true,'useExactRho',true,'tolMode','relative','earlyStop',true,'maxSeriesOrder',100000)); st='OK';" }
                 'block'    { $cmd += "solveUnifiedCayleySMDE(p,'block',struct('useFastShift',true,'useExactRho',true,'tolMode','relative','earlyStop',true,'maxSeriesOrder',100000)); st='OK';" }

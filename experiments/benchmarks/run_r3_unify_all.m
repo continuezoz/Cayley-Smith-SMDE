@@ -14,12 +14,13 @@ onlyU5Small = strcmp(runMode, 'u5_small');
 onlyU5Large = strcmp(runMode, 'u5_large');
 onlyU5N1    = strcmp(runMode, 'u5_n1');
 
-root = fileparts(fileparts(mfilename('fullpath')));
-addpath(fullfile(root, 'src'));
-dataDir = fullfile(root, 'data');
-if ~exist(dataDir, 'dir'), mkdir(dataDir); end
+root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+addpath(genpath(fullfile(root, 'src')));
+mtxDir = fullfile(root, 'data', 'matrices');
+resultsDir = fullfile(root, 'data', 'results');
+if ~exist(resultsDir, 'dir'), mkdir(resultsDir); end
 
-outPath = fullfile(dataDir, 'r3_unified_all.mat');
+outPath = fullfile(resultsDir, 'r3_unified_all.mat');
 if exist(outPath, 'file') && ~strcmp(runMode, 'all')
     tmpLoad = load(outPath, 'u');
     u = tmpLoad.u;
@@ -87,7 +88,7 @@ for camp = 1:2
     u1.(cname) = cStruct;
 end
 u.expU1 = u1;
-outPath = fullfile(dataDir, 'r3_unified_all.mat');
+outPath = fullfile(resultsDir, 'r3_unified_all.mat');
 save(outPath, 'u', '-v7.3');
 
 % =========================================================================
@@ -481,7 +482,7 @@ for di = 1:size(u5Defs, 1)
         fprintf('  %-3s skipped (preserving existing result)\n', tag);
         continue;
     end
-    [A, B, C] = buildStandardPair(tag, dataDir);
+    [A, B, C] = buildStandardPair(tag, mtxDir);
     l = size(A, 1); m = size(B, 1);
     % Compute reference steady-state & propagation once per pair
     if strcmp(fam, 'normal')
@@ -602,7 +603,7 @@ if ~onlyU5N1 && ~onlyU5Large
 extraBase = struct();
 for tagCell = {'N2', 'NN2'}
     tag = tagCell{1};
-    [A, B, C] = buildStandardPair(tag, dataDir);
+    [A, B, C] = buildStandardPair(tag, mtxDir);
     l = size(A, 1); m = size(B, 1);
     t = linspace(0, 1, 11);
     p = struct('A',A,'B',B,'C',C,'X0',zeros(l,m),'t',t,'seriesTolerance',1e-12);
@@ -622,7 +623,7 @@ end
 
 if ~onlyU5Small && ~onlyU5Large && ~onlyU5N1
     % Table 5.11 individual-method diagnostics on N3 (1200x1138)
-    [AN3, BN3, CN3] = buildStandardPair('N3', dataDir);
+    [AN3, BN3, CN3] = buildStandardPair('N3', mtxDir);
     diagN3 = struct();
     for hi = 1:2
         T = horizons(hi, 1); N = horizons(hi, 2);
@@ -673,7 +674,7 @@ for tc = {'N1','NN1','M1'}
 end
 fprintf('  Total inversions (l<1200): %d\n', invCount);
 
-outPath = fullfile(dataDir, 'r3_unified_all.mat');
+outPath = fullfile(resultsDir, 'r3_unified_all.mat');
 save(outPath, 'u', '-v7.3');
 end % doU5
 fprintf('\n=== Saved all unified R2026b results to %s ===\n', outPath);
@@ -813,27 +814,27 @@ for g = [0, 0.5, 1]
 end
 end
 
-function [A, B, C] = buildStandardPair(tag, dataDir)
+function [A, B, C] = buildStandardPair(tag, mtxDir)
 switch tag
     case 'N1'
         A = -gallery('minij', 10);
-        B = -full(readMatrixMarket(fullfile(dataDir, 'bcsstk01.mtx')));
+        B = -full(readMatrixMarket(fullfile(mtxDir, 'bcsstk01.mtx')));
     case 'N2'
         A = -gallery('lehmer', 60);
-        B = -full(readMatrixMarket(fullfile(dataDir, 'bcsstm22.mtx')));
+        B = -full(readMatrixMarket(fullfile(mtxDir, 'bcsstm22.mtx')));
     case 'N3'
         A = -gallery('kms', 1200, 0.9);
-        B = -full(readMatrixMarket(fullfile(dataDir, '1138_bus.mtx')));
+        B = -full(readMatrixMarket(fullfile(mtxDir, '1138_bus.mtx')));
     case 'NN1'
-        A = -full(readMatrixMarket(fullfile(dataDir, 'bcsstk02.mtx')));
+        A = -full(readMatrixMarket(fullfile(mtxDir, 'bcsstk02.mtx')));
         L = [2 5 -29; -3 -15 33; 0 -5 60];
         B = -200*eye(48) + kron(gallery('leslie', 16), L);
     case 'NN2'
-        A = -full(readMatrixMarket(fullfile(dataDir, 'bcsstk04.mtx')));
+        A = -full(readMatrixMarket(fullfile(mtxDir, 'bcsstk04.mtx')));
         L = [2 5 -29; -3 -15 33; 0 -5 60];
         B = -180*eye(69) + kron(gallery('leslie', 23), L);
     case 'NN3'
-        A = -full(readMatrixMarket(fullfile(dataDir, 'bcsstk27.mtx')));
+        A = -full(readMatrixMarket(fullfile(mtxDir, 'bcsstk27.mtx')));
         J = diag(ones(1019, 1), 1);
         B = -eye(1020) + 5*J - 5*J.';
     case 'M1'

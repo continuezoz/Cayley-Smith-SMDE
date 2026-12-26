@@ -5,6 +5,10 @@
 *.log
 *.tmp
 
+# Generated figures
+figures/
+figures_png/
+
 # OS / editor artifacts
 .DS_Store
 Thumbs.db

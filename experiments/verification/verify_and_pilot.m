@@ -2,8 +2,8 @@ function verify_and_pilot()
 % Verify O((l+m)log(l+m)) shift optimizer against brute-force Prop 3.1,
 % verify all solvers against exact reference, and run pilot scaling benchmark.
 
-root = fileparts(fileparts(mfilename('fullpath')));
-addpath(fullfile(root, 'src'));
+root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+addpath(genpath(fullfile(root, 'src')));
 
 fprintf('=== 1. Verify optimalJointCayleyShiftFast vs brute-force ===\n');
 rng(1907, 'twister');

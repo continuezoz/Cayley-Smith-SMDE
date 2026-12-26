@@ -1,13 +1,13 @@
 # Cold-process process-tree peak working set measurement for R2 solvers on MATLAB R2026b.
 # Sums WorkingSet64 over the launcher PID and all descendant MATLAB processes.
-# Usage: powershell -ExecutionPolicy Bypass -File benchmarks\run_r3_memory.ps1
+# Usage: powershell -ExecutionPolicy Bypass -File experiments\memory\run_r3_memory.ps1
 
 $matlab = if ($env:MATLAB_EXE) { $env:MATLAB_EXE } else { 'matlab' }
-$rootDir = Split-Path -Parent $PSScriptRoot
+$rootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $srcDir = Join-Path $rootDir 'src'
-$dataDir = Join-Path $rootDir 'data'
-if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir | Out-Null }
-$outCsv = Join-Path $dataDir 'r3_memory.csv'
+$resultsDir = Join-Path (Join-Path $rootDir 'data') 'results'
+if (-not (Test-Path $resultsDir)) { New-Item -ItemType Directory -Path $resultsDir | Out-Null }
+$outCsv = Join-Path $resultsDir 'r3_memory.csv'
 
 "l,m,method,baseline_mib,peak_mib,delta_mib,elapsed_s,exit_code" | Set-Content $outCsv
 
@@ -53,7 +53,7 @@ foreach ($cfg in $configs) {
     $l = $cfg.l
     $m = $cfg.m
     foreach ($meth in $methods) {
-        $cmd = "addpath('$srcEsc'); r=(1:$l).'; c=(1:$m).'; E=[sin(r),cos(sqrt(2)*r)]/sqrt($l); F=[cos(c/2),sin(sqrt(3)*c)]/sqrt($m); p=struct('A',-gallery('lehmer',$l),'B',-gallery('minij',$m),'C',E*F.','X0',zeros($l,$m),'t',0:0.2:2,'seriesTolerance',1e-10); fprintf('MEM_READY\n'); pause(0.35); t0=tic; "
+        $cmd = "addpath(genpath('$srcEsc')); r=(1:$l).'; c=(1:$m).'; E=[sin(r),cos(sqrt(2)*r)]/sqrt($l); F=[cos(c/2),sin(sqrt(3)*c)]/sqrt($m); p=struct('A',-gallery('lehmer',$l),'B',-gallery('minij',$m),'C',E*F.','X0',zeros($l,$m),'t',0:0.2:2,'seriesTolerance',1e-10); fprintf('MEM_READY\n'); pause(0.35); t0=tic; "
         switch ($meth) {
             'block'     { $cmd += "solveUnifiedCayleySMDE(p,'block',struct('useFastShift',true,'useExactRho',true,'tolMode','relative','earlyStop',true));" }
             'doubling'  { $cmd += "solveUnifiedCayleySMDE(p,'doubling',struct('useFastShift',true,'useExactRho',true,'tolMode','relative','earlyStop',true,'residualContinue',true));" }

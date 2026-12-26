@@ -2,8 +2,8 @@ function generate_r3_figures()
 %GENERATE_R3_FIGURES Export vector PDFs and 300-dpi PNG previews for JFI R2.
 %   Strict zero-occlusion and concise-legend rules enforced.
 
-root = fileparts(fileparts(mfilename('fullpath')));
-dataDir = fullfile(root, 'data');
+root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+resultsDir = fullfile(root, 'data', 'results');
 if exist(fullfile(fileparts(root), '01_Paper'), 'dir')
     pdfDir = fullfile(fileparts(root), '01_Paper', 'figures');
 else
@@ -13,8 +13,8 @@ pngDir = fullfile(root, 'figures_png');
 if ~exist(pdfDir, 'dir'), mkdir(pdfDir); end
 if ~exist(pngDir, 'dir'), mkdir(pngDir); end
 
-load(fullfile(dataDir, 'r3_results.mat'), 'results');
-cPath = fullfile(dataDir, 'r3_consensus.mat');
+load(fullfile(resultsDir, 'r3_results.mat'), 'results');
+cPath = fullfile(resultsDir, 'r3_consensus.mat');
 hasConsensus = exist(cPath, 'file') > 0;
 if hasConsensus
     tmpC = load(cPath, 'res');
@@ -163,7 +163,7 @@ exportBoth(fig2, pdfDir, pngDir, 'r3_scaling_and_breakdown');
 % =========================================================================
 % Fig 3: Cold-Process Memory Scaling (if CSV exists)
 % =========================================================================
-memCsv = fullfile(dataDir, 'r3_memory.csv');
+memCsv = fullfile(resultsDir, 'r3_memory.csv');
 if exist(memCsv, 'file')
     Tmem = readtable(memCsv);
     fig3 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 5.6 3.05]);

@@ -3,10 +3,11 @@ function run_r3_experiments()
 %   Saves all structured results into data/r3_results.mat
 %   and exports concise CSV summary tables.
 
-root = fileparts(fileparts(mfilename('fullpath')));
-addpath(fullfile(root, 'src'));
-dataDir = fullfile(root, 'data');
-if ~exist(dataDir, 'dir'), mkdir(dataDir); end
+root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+addpath(genpath(fullfile(root, 'src')));
+mtxDir = fullfile(root, 'data', 'matrices');
+resultsDir = fullfile(root, 'data', 'results');
+if ~exist(resultsDir, 'dir'), mkdir(resultsDir); end
 
 results = struct();
 results.env = struct('matlabVersion', version, 'computer', computer, 'timestamp', datestr(now, 31));
@@ -73,8 +74,8 @@ results.exp4 = runBenchmarkAudit(root);
 fprintf('\n=== Exp 5: Six-Mode Flexible Antenna (Two-Switch) ===\n');
 results.exp5 = runAntennaMultiSwitch();
 
-save(fullfile(dataDir, 'r3_results.mat'), 'results', '-v7.3');
-fprintf('\nALL R2 EXPERIMENTS COMPLETED AND SAVED to data/r3_results.mat\n');
+save(fullfile(resultsDir, 'r3_results.mat'), 'results', '-v7.3');
+fprintf('\nALL R2 EXPERIMENTS COMPLETED AND SAVED to data/results/r3_results.mat\n');
 end
 
 % =========================================================================
@@ -550,10 +551,10 @@ end
 % Exp 4: Audit of 10x48 minij / BCSSTK01 reference floor
 % =========================================================================
 function out = runBenchmarkAudit(root)
-mtxPath = fullfile(root, 'data', 'bcsstk01.mtx');
+mtxPath = fullfile(mtxDir, 'bcsstk01.mtx');
 if ~exist(mtxPath, 'file')
-    % Expect bcsstk01.mtx in data/
-    f = dir(fullfile(root, 'data', 'bcsstk01.mtx'));
+    % Expect bcsstk01.mtx in data/matrices/
+    f = dir(fullfile(root, 'data', '**', 'bcsstk01.mtx'));
     if ~isempty(f)
         mtxPath = fullfile(f(1).folder, f(1).name);
     else

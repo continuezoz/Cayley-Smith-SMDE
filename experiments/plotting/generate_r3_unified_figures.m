@@ -3,8 +3,8 @@ function generate_r3_unified_figures()
 %   from unified MATLAB R2026b data (r3_unified_all.mat & r3_memory_krylov.csv).
 %   Enforces strict zero-occlusion and concise-legend rules.
 
-root = fileparts(fileparts(mfilename('fullpath')));
-dataDir = fullfile(root, 'data');
+root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+resultsDir = fullfile(root, 'data', 'results');
 if exist(fullfile(fileparts(root), '01_Paper'), 'dir')
     pdfDir = fullfile(fileparts(root), '01_Paper', 'figures');
 else
@@ -14,8 +14,8 @@ pngDir = fullfile(root, 'figures_png');
 if ~exist(pdfDir, 'dir'), mkdir(pdfDir); end
 if ~exist(pngDir, 'dir'), mkdir(pngDir); end
 
-load(fullfile(dataDir, 'r3_unified_all.mat'), 'u');
-memTbl = readtable(fullfile(dataDir, 'r3_memory_krylov.csv'));
+load(fullfile(resultsDir, 'r3_unified_all.mat'), 'u');
+memTbl = readtable(fullfile(resultsDir, 'r3_memory_krylov.csv'));
 
 % Consistent publication palette
 cDbl = [0.00, 0.35, 0.70]; % deep blue
