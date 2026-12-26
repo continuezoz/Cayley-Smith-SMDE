@@ -2,7 +2,14 @@ function run_r3_supplements()
 root = fileparts(fileparts(mfilename('fullpath')));
 addpath(fullfile(root, 'src'));
 dataDir = fullfile(root, 'data');
-load(fullfile(dataDir, 'r3_results.mat'), 'results');
+resPath = fullfile(dataDir, 'r3_results.mat');
+standaloneMode = (exist(resPath, 'file') ~= 2);
+if standaloneMode
+    fprintf('Note: %s not found; running in standalone mode.\n', resPath);
+    results = struct();
+else
+    load(resPath, 'results');
+end
 
 % 1. Fix Antenna Regime 2 residual/ref check (origB=-S{3}, origC=M{3})
 fprintf('=== 1. Fix Antenna Regime 2 (two-switch) ===\n');
@@ -310,8 +317,14 @@ for g = [1.0, 2.0, 3.0, 4.0]
         g, qS, phiS, bestStep, bestRes, computeRFD(Xtraj, Xref));
 end
 
-save(fullfile(dataDir, 'r3_results.mat'), 'results', '-v7.3');
-fprintf('\nSaved updated r3_results.mat\n');
+if standaloneMode
+    outPath = fullfile(dataDir, 'r3_supplements_standalone.mat');
+    save(outPath, 'results', '-v7.3');
+    fprintf('\nSaved standalone results to %s\n', outPath);
+else
+    save(resPath, 'results', '-v7.3');
+    fprintf('\nSaved updated r3_results.mat\n');
+end
 end
 
 function E = computeModalEnergy(eta, w, mm)
