@@ -1,6 +1,6 @@
 function run_r3_unify_all(runMode)
 %RUN_R3_UNIFY_ALL Unified MATLAB R2026b experiment suite for Sections 5.1-5.3, 5.6, 5.7.
-%   runMode: 'all' (default), 'u123', or 'u45'.
+%   runMode: 'all' (default), 'u123', 'u45', 'u5', 'u5_small', or 'u5_n1'.
 %   Generates data/r3_unified_all.mat using the single unified Algorithm 1
 %   (solveUnifiedCayleySMDE.m) with single-LU Cayley formation, fast
 %   O((l+m)log(l+m)) shift selection, exact phi(q) bounds, and scale-invariant
@@ -8,7 +8,10 @@ function run_r3_unify_all(runMode)
 if nargin < 1 || isempty(runMode), runMode = 'all'; end
 runMode = lower(char(string(runMode)));
 doU123 = strcmp(runMode, 'all') || strcmp(runMode, 'u123');
-doU45  = strcmp(runMode, 'all') || strcmp(runMode, 'u45');
+doU4   = strcmp(runMode, 'all') || strcmp(runMode, 'u45');
+doU5   = strcmp(runMode, 'all') || strcmp(runMode, 'u45') || strcmp(runMode, 'u5') || strcmp(runMode, 'u5_small') || strcmp(runMode, 'u5_n1');
+onlyU5Small = strcmp(runMode, 'u5_small');
+onlyU5N1    = strcmp(runMode, 'u5_n1');
 
 root = fileparts(fileparts(mfilename('fullpath')));
 addpath(fullfile(root, 'src'));
@@ -385,7 +388,7 @@ u.expU3 = u3;
 save(outPath, 'u', '-v7.3');
 end % doU123
 
-if doU45
+if doU4
 
 % =========================================================================
 % Exp U4: Section 5.6 — 12 Challenging 20x16 Cases (2 campaigns, ode113 check)
@@ -434,11 +437,13 @@ end
 fprintf('  ode113 max cross-check RFD_F = %.3e\n', odeCheckMax);
 u.expU4 = struct('cases', {u4}, 'odeCheckMax', odeCheckMax);
 save(outPath, 'u', '-v7.3');
+end % doU4
 
+if doU5
 % =========================================================================
 % Exp U5: Section 5.7 — Standard Matrix Benchmark Suite (all 6 .mtx files!)
 % =========================================================================
-fprintf('\n=== Exp U5: Section 5.7 Standard Matrix Benchmark Suite (MATLAB R2026b) ===\n');
+fprintf('\n=== Exp U5: Section 5.7 Standard Matrix Benchmark Suite (MATLAB R2026b, mode=%s) ===\n', runMode);
 u5Defs = {
     'N1',  'normal',    10,   48,   'bcsstk01', 'minij';
     'N2',  'normal',    60,  138,   'bcsstm22', 'lehmer';
@@ -454,13 +459,27 @@ optsU5 = struct('useFastShift',true,'useExactRho',true,'tolMode','relative', ...
     'earlyStop',true,'maxSeriesOrder',100000);
 optsU5D = optsU5; optsU5D.residualContinue = true;
 
-u5Results = cell(size(u5Defs, 1), 2);
-errHist = struct();
+if (onlyU5Small || onlyU5N1) && isfield(u, 'expU5')
+    u5Results = u.expU5.results;
+    errHist = u.expU5.errHist;
+    extraBase = u.expU5.extraBase;
+    diagN3 = u.expU5.diagN3;
+else
+    u5Results = cell(size(u5Defs, 1), 2);
+    errHist = struct();
+    extraBase = struct();
+    diagN3 = struct();
+end
 horizons = [1, 10; 10, 50];
 
 for di = 1:size(u5Defs, 1)
     tag = u5Defs{di, 1};
     fam = u5Defs{di, 2};
+    lDef = u5Defs{di, 3};
+    if (onlyU5Small && lDef >= 1200) || (onlyU5N1 && di ~= 1)
+        fprintf('  %-3s skipped (preserving existing result)\n', tag);
+        continue;
+    end
     [A, B, C] = buildStandardPair(tag, dataDir);
     l = size(A, 1); m = size(B, 1);
     % Compute reference steady-state & propagation once per pair
@@ -495,7 +514,9 @@ for di = 1:size(u5Defs, 1)
             end
         end
 
-        % Run term, block, doubling (include shift selection inside timed call, warm-up excluded for steady timing on small, cold for large)
+        % Run term, block, doubling (include shift selection inside timed call;
+        % small/medium l<1200: 1 untimed warm-up + median of 7 measured calls;
+        % large l>=1200: single timed call in the warmed session)
         runTerm = true;
         if l >= 1200
             % Quick check of predicted n before running term on 1200x1138
@@ -512,39 +533,38 @@ for di = 1:size(u5Defs, 1)
 
         oBase = optsU5; oDbl = optsU5D;
         if l < 1200
-            % Warm-up once for clean R2026b timing on small/medium
-            if runTerm, solveUnifiedCayleySMDE(p, 'term', oBase); end
-            solveUnifiedCayleySMDE(p, 'block', oBase);
-            solveUnifiedCayleySMDE(p, 'doubling', oDbl);
-            solveSylvesterExpm(p);
+            nWarm = 3; nReps = 7;
+        else
+            nWarm = 0; nReps = 1;
         end
 
         if runTerm
-            [XT, mT] = solveUnifiedCayleySMDE(p, 'term', oBase);
+            [XT, mT, tT] = runRepeatedSolver(@() solveUnifiedCayleySMDE(p, 'term', oBase), nWarm, nReps);
             [renT, histT] = computeRENHist(XT, Xref);
-            tT = mT.t_total; resT = mT.stationaryResidual; nT = mT.truncationOrder;
+            resT = mT.stationaryResidual; nT = mT.truncationOrder;
         else
             renT = NaN; histT = nan(1, N); tT = NaN; resT = NaN; nT = nTmp;
         end
-        [XB, mB] = solveUnifiedCayleySMDE(p, 'block', oBase);
+        [XB, mB, tB] = runRepeatedSolver(@() solveUnifiedCayleySMDE(p, 'block', oBase), nWarm, nReps);
         [renB, histB] = computeRENHist(XB, Xref);
-        [XD, mD] = solveUnifiedCayleySMDE(p, 'doubling', oDbl);
+        [XD, mD, tD] = runRepeatedSolver(@() solveUnifiedCayleySMDE(p, 'doubling', oDbl), nWarm, nReps);
         [renD, histD] = computeRENHist(XD, Xref);
-        [XS, mS] = solveSylvesterExpm(p);
+        [XS, mS, tS] = runRepeatedSolver(@() solveSylvesterExpm(p), nWarm, nReps);
         [renS, ~] = computeRENHist(XS, Xref);
 
         rec = struct('tag', tag, 'fam', fam, 'l', l, 'm', m, 'T', T, 'N', N, ...
             'q', mD.q, 'phi', mD.phi, 'n', mD.truncationOrder, 'r', mD.doublingSteps, 'rc', mD.continueSteps, ...
             'tT', tT, 'renT', renT, 'resT', resT, 'nT', nT, ...
-            'tB', mB.t_total, 'renB', renB, 'resB', mB.stationaryResidual, ...
-            'tD', mD.t_total, 'renD', renD, 'resD', mD.stationaryResidual, ...
-            'tS', mS.t_total, 'renS', renS, 'resS', mS.stationaryResidual, ...
+            'tB', tB, 'renB', renB, 'resB', mB.stationaryResidual, ...
+            'tD', tD, 'renD', renD, 'resD', mD.stationaryResidual, ...
+            'tS', tS, 'renS', renS, 'resS', mS.stationaryResidual, ...
+            'nWarm', nWarm, 'nReps', nReps, ...
             'statusD', ternary(mD.stationaryResidual <= 1e-11, 'OK', 'TM'), ...
             'statusB', ternary(mB.stationaryResidual <= 1e-11, 'OK', 'TM'), ...
             'statusT', ternary(~isnan(resT) && resT <= 1e-11, 'OK', ternary(isnan(resT), 'SKIP', 'TM')));
         u5Results{di, hi} = rec;
-        fprintf('  %-3s (%4dx%-4d) T=%2d q=%.4g phi=%.5f n=%5d r=%2d(rc=%d) | T:%.4fs/%.2e | B:%.4fs/%.2e | D:%.4fs/%.2e(%s) | Syl:%.4fs/%.2e\n', ...
-            tag, l, m, T, rec.q, rec.phi, rec.n, rec.r, rec.rc, ...
+        fprintf('  %-3s (%4dx%-4d) T=%2d q=%.4g phi=%.5f n=%5d r=%2d(rc=%d) [w=%d,rep=%d] | T:%.4fs/%.2e | B:%.4fs/%.2e | D:%.4fs/%.2e(%s) | Syl:%.4fs/%.2e\n', ...
+            tag, l, m, T, rec.q, rec.phi, rec.n, rec.r, rec.rc, nWarm, nReps, ...
             rec.tT, rec.renT, rec.tB, rec.renB, rec.tD, rec.renD, rec.statusD, rec.tS, rec.renS);
 
         % Save error histories for N1, NN1, M1 (Figs. 5.9-5.11)
@@ -555,26 +575,29 @@ for di = 1:size(u5Defs, 1)
             hBdf = 0.1; if T == 10, hBdf = 0.2; end
             dtOut = T / N;
             nSub = max(1, round(dtOut / hBdf));
-            [Xbdf, mBdf] = solveMatrixBDF2(p, nSub); [renBdf, histBdf] = computeRENHist(Xbdf, Xref);
-            [Xros, mRos] = solveMatrixROS2(p, nSub); [renRos, histRos] = computeRENHist(Xros, Xref);
+            [Xbdf, ~, tBdf] = runRepeatedSolver(@() solveMatrixBDF2(p, nSub), 3, 7);
+            [renBdf, histBdf] = computeRENHist(Xbdf, Xref);
+            [Xros, ~, tRos] = runRepeatedSolver(@() solveMatrixROS2(p, nSub), 3, 7);
+            [renRos, histRos] = computeRENHist(Xros, Xref);
             hRec.bdf = histBdf; hRec.ros = histRos;
-            hRec.bdfT = mBdf.t_total; hRec.bdfRen = renBdf;
-            hRec.rosT = mRos.t_total; hRec.rosRen = renRos;
-            % ODE solvers with 30-s guard
-            [t45, r45, h45] = runOdeWithHist(p, 'ode45', 1e-11, 1e-12, 30, Xref);
-            [t15, r15, h15] = runOdeWithHist(p, 'ode15s', 1e-11, 1e-12, 30, Xref);
-            [t23, r23, h23] = runOdeWithHist(p, 'ode23tb', 1e-11, 1e-12, 30, Xref);
-            hRec.ode45 = h45; hRec.ode45T = t45; hRec.ode45Ren = r45;
-            hRec.ode15s = h15; hRec.ode15sT = t15; hRec.ode15sRen = r15;
-            hRec.ode23tb = h23; hRec.ode23tbT = t23; hRec.ode23tbRen = r23;
+            hRec.bdfT = tBdf; hRec.bdfRen = renBdf;
+            hRec.rosT = tRos; hRec.rosRen = renRos;
+            % ODE solvers with 30-s guard (median of 5 after 1 warm-up if < 2s)
+            [t45, r45, h45, n45] = runRepeatedOde(p, 'ode45', 1e-11, 1e-12, 30, Xref);
+            [t15, r15, h15, n15] = runRepeatedOde(p, 'ode15s', 1e-11, 1e-12, 30, Xref);
+            [t23, r23, h23, n23] = runRepeatedOde(p, 'ode23tb', 1e-11, 1e-12, 30, Xref);
+            hRec.ode45 = h45; hRec.ode45T = t45; hRec.ode45Ren = r45; hRec.ode45Reps = n45;
+            hRec.ode15s = h15; hRec.ode15sT = t15; hRec.ode15sRen = r15; hRec.ode15sReps = n15;
+            hRec.ode23tb = h23; hRec.ode23tbT = t23; hRec.ode23tbRen = r23; hRec.ode23tbReps = n23;
             errHist.(key) = hRec;
-            fprintf('      baselines: BDF2=%.4fs/%.2e ROS2=%.4fs/%.2e ode45=%.4fs/%.2e ode15s=%.4fs/%.2e ode23tb=%.4fs/%.2e\n', ...
-                mBdf.t_total, renBdf, mRos.t_total, renRos, t45, r45, t15, r15, t23, r23);
+            fprintf('      baselines: BDF2=%.4fs/%.2e ROS2=%.4fs/%.2e ode45=%.4fs/%.2e(r=%d) ode15s=%.4fs/%.2e(r=%d) ode23tb=%.4fs/%.2e(r=%d)\n', ...
+                tBdf, renBdf, tRos, renRos, t45, r45, n45, t15, r15, n15, t23, r23, n23);
         end
     end
 end
 
 % Additional Table 5.10 baselines on N2 (T=1) and NN2 (T=1)
+if ~onlyU5N1
 extraBase = struct();
 for tagCell = {'N2', 'NN2'}
     tag = tagCell{1};
@@ -583,44 +606,75 @@ for tagCell = {'N2', 'NN2'}
     t = linspace(0, 1, 11);
     p = struct('A',A,'B',B,'C',C,'X0',zeros(l,m),'t',t,'seriesTolerance',1e-12);
     [Xref, ~] = solveSylvesterExpm(p);
-    [Xbdf, mBdf] = solveMatrixBDF2(p, 1); renBdf = computeRENHist(Xbdf, Xref);
-    [Xros, mRos] = solveMatrixROS2(p, 1); renRos = computeRENHist(Xros, Xref);
-    [t45, r45] = runOdeWithHist(p, 'ode45', 1e-11, 1e-12, 30, Xref);
-    [t15, r15] = runOdeWithHist(p, 'ode15s', 1e-11, 1e-12, 30, Xref);
-    [t23, r23] = runOdeWithHist(p, 'ode23tb', 1e-11, 1e-12, 30, Xref);
-    extraBase.(tag) = struct('bdfT',mBdf.t_total,'bdfRen',renBdf,'rosT',mRos.t_total,'rosRen',renRos, ...
-        'ode45T',t45,'ode45Ren',r45,'ode15sT',t15,'ode15sRen',r15,'ode23tbT',t23,'ode23tbRen',r23);
-    fprintf('  Table 5.10 extra %-3s (T=1): BDF2=%.4fs/%.2e ROS2=%.4fs/%.2e ode45=%.4fs/%.2e ode15s=%.4fs/%.2e ode23tb=%.4fs/%.2e\n', ...
-        tag, mBdf.t_total, renBdf, mRos.t_total, renRos, t45, r45, t15, r15, t23, r23);
+    [Xbdf, ~, tBdf] = runRepeatedSolver(@() solveMatrixBDF2(p, 1), 3, 7); renBdf = computeRENHist(Xbdf, Xref);
+    [Xros, ~, tRos] = runRepeatedSolver(@() solveMatrixROS2(p, 1), 3, 7); renRos = computeRENHist(Xros, Xref);
+    [t45, r45, ~, n45] = runRepeatedOde(p, 'ode45', 1e-11, 1e-12, 30, Xref);
+    [t15, r15, ~, n15] = runRepeatedOde(p, 'ode15s', 1e-11, 1e-12, 30, Xref);
+    [t23, r23, ~, n23] = runRepeatedOde(p, 'ode23tb', 1e-11, 1e-12, 30, Xref);
+    extraBase.(tag) = struct('bdfT',tBdf,'bdfRen',renBdf,'rosT',tRos,'rosRen',renRos, ...
+        'ode45T',t45,'ode45Ren',r45,'ode45Reps',n45,'ode15sT',t15,'ode15sRen',r15,'ode15sReps',n15, ...
+        'ode23tbT',t23,'ode23tbRen',r23,'ode23tbReps',n23);
+    fprintf('  Table 5.10 extra %-3s (T=1): BDF2=%.4fs/%.2e ROS2=%.4fs/%.2e ode45=%.4fs/%.2e(r=%d) ode15s=%.4fs/%.2e(r=%d) ode23tb=%.4fs/%.2e(r=%d)\n', ...
+        tag, tBdf, renBdf, tRos, renRos, t45, r45, n45, t15, r15, n15, t23, r23, n23);
+end
 end
 
-% Table 5.11 individual-method diagnostics on N3 (1200x1138)
-[AN3, BN3, CN3] = buildStandardPair('N3', dataDir);
-diagN3 = struct();
-for hi = 1:2
-    T = horizons(hi, 1); N = horizons(hi, 2);
-    t = linspace(0, T, N + 1);
-    pN3 = struct('A',AN3,'B',BN3,'C',CN3,'X0',zeros(1200,1138),'t',t);
-    [~, mBdf] = solveMatrixBDF2(pN3, 1);
-    [~, mRos] = solveMatrixROS2(pN3, 1);
-    [t45, ~] = runOdeWithHist(pN3, 'ode45', 1e-11, 1e-12, 20, []);
-    diagN3.(sprintf('T%d', T)) = struct('bdfT', mBdf.t_total, 'rosT', mRos.t_total, 'ode45T', t45);
-    fprintf('  N3 diag T=%d: matrix-BDF2=%.4fs matrix-ROS2=%.4fs ode45=%.4fs (NaN=TLE)\n', T, mBdf.t_total, mRos.t_total, t45);
+if ~onlyU5Small && ~onlyU5N1
+    % Table 5.11 individual-method diagnostics on N3 (1200x1138)
+    [AN3, BN3, CN3] = buildStandardPair('N3', dataDir);
+    diagN3 = struct();
+    for hi = 1:2
+        T = horizons(hi, 1); N = horizons(hi, 2);
+        t = linspace(0, T, N + 1);
+        pN3 = struct('A',AN3,'B',BN3,'C',CN3,'X0',zeros(1200,1138),'t',t);
+        [~, mBdf] = solveMatrixBDF2(pN3, 1);
+        [~, mRos] = solveMatrixROS2(pN3, 1);
+        [t45, ~] = runOdeWithHist(pN3, 'ode45', 1e-11, 1e-12, 20, []);
+        diagN3.(sprintf('T%d', T)) = struct('bdfT', mBdf.t_total, 'rosT', mRos.t_total, 'ode45T', t45);
+        fprintf('  N3 diag T=%d: matrix-BDF2=%.4fs matrix-ROS2=%.4fs ode45=%.4fs (NaN=TLE)\n', T, mBdf.t_total, mRos.t_total, t45);
+    end
+    % Exact Jacobian OOM-PF estimates for N3 (1200x1138)
+    nVec = 1200 * 1138;
+    denseJacGiB = (nVec^2 * 8) / (1024^3);
+    nnzA = nnz(AN3); nnzB = nnz(BN3);
+    nnzK = 1138 * nnzA + 1200 * nnzB; % upper bound before diagonal overlap
+    sparseJacGiB = (nnzK * 16 + (nVec + 1) * 8) / (1024^3);
+    diagN3.nVec = nVec; diagN3.denseJacGiB = denseJacGiB; diagN3.sparseJacGiB = sparseJacGiB;
+    fprintf('  N3 OOM estimates: nVec=%d dense=%.0f GiB sparse=%.3f GiB\n', nVec, denseJacGiB, sparseJacGiB);
 end
-% Exact Jacobian OOM-PF estimates for N3 (1200x1138)
-nVec = 1200 * 1138;
-denseJacGiB = (nVec^2 * 8) / (1024^3);
-nnzA = nnz(AN3); nnzB = nnz(BN3);
-nnzK = 1138 * nnzA + 1200 * nnzB; % upper bound before diagonal overlap
-sparseJacGiB = (nnzK * 16 + (nVec + 1) * 8) / (1024^3);
-diagN3.nVec = nVec; diagN3.denseJacGiB = denseJacGiB; diagN3.sparseJacGiB = sparseJacGiB;
-fprintf('  N3 OOM estimates: nVec=%d dense=%.0f GiB sparse=%.3f GiB\n', nVec, denseJacGiB, sparseJacGiB);
 
 u.expU5 = struct('defs', {u5Defs}, 'results', {u5Results}, 'errHist', errHist, 'extraBase', extraBase, 'diagN3', diagN3);
 
+% Check for T=10 < T=1 inversions on l<1200
+fprintf('  Inversion check (T=10 < T=1, l<1200):\n');
+invCount = 0;
+for di = 1:size(u5Defs, 1)
+    if u5Defs{di, 3} >= 1200, continue; end
+    r1 = u5Results{di, 1}; r2 = u5Results{di, 2};
+    for fn = {'tT','tB','tD','tS'}
+        f = fn{1};
+        if r2.(f) < r1.(f)
+            fprintf('    INV %s %s: T1=%.4f T10=%.4f\n', u5Defs{di,1}, f, r1.(f), r2.(f));
+            invCount = invCount + 1;
+        end
+    end
+end
+for tc = {'N1','NN1','M1'}
+    k1 = errHist.(sprintf('%s_T1', tc{1}));
+    k2 = errHist.(sprintf('%s_T10', tc{1}));
+    for fn = {'bdfT','rosT','ode45T','ode15sT','ode23tbT'}
+        f = fn{1};
+        if ~isnan(k1.(f)) && ~isnan(k2.(f)) && k2.(f) < k1.(f)
+            fprintf('    INV %s %s: T1=%.4f T10=%.4f\n', tc{1}, f, k1.(f), k2.(f));
+            invCount = invCount + 1;
+        end
+    end
+end
+fprintf('  Total inversions (l<1200): %d\n', invCount);
+
 outPath = fullfile(dataDir, 'r3_unified_all.mat');
 save(outPath, 'u', '-v7.3');
-end % doU45
+end % doU5
 fprintf('\n=== Saved all unified R2026b results to %s ===\n', outPath);
 end
 
@@ -872,4 +926,34 @@ end
 
 function v = ternary(cond, a, b)
 if cond, v = a; else, v = b; end
+end
+
+function [Xout, metaOut, tMed] = runRepeatedSolver(fnHandle, nWarm, nReps)
+for w = 1:nWarm
+    fnHandle();
+end
+ts = zeros(nReps, 1);
+for k = 1:nReps
+    [Xout, metaOut] = fnHandle();
+    ts(k) = metaOut.t_total;
+end
+tMed = median(ts);
+end
+
+function [tMed, ren, hist, nReps] = runRepeatedOde(p, solverName, relTol, absTol, maxSec, Xref)
+[tFirst, ren, hist] = runOdeWithHist(p, solverName, relTol, absTol, maxSec, Xref);
+if isnan(tFirst) || tFirst >= 2.0
+    tMed = tFirst;
+    nReps = 1;
+    return;
+end
+% Discard one additional warm-up (2 total) before 5 measured calls
+runOdeWithHist(p, solverName, relTol, absTol, maxSec, Xref);
+nReps = 5;
+ts = zeros(nReps, 1);
+for k = 1:nReps
+    [tk, ren, hist] = runOdeWithHist(p, solverName, relTol, absTol, maxSec, Xref);
+    ts(k) = tk;
+end
+tMed = median(ts);
 end
