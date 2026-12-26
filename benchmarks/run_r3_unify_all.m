@@ -1,6 +1,6 @@
 function run_r3_unify_all(runMode)
 %RUN_R3_UNIFY_ALL Unified MATLAB R2026b experiment suite for Sections 5.1-5.3, 5.6, 5.7.
-%   runMode: 'all' (default), 'u123', 'u45', 'u5', 'u5_small', or 'u5_n1'.
+%   runMode: 'all' (default), 'u123', 'u45', 'u5', 'u5_small', 'u5_large', or 'u5_n1'.
 %   Generates data/r3_unified_all.mat using the single unified Algorithm 1
 %   (solveUnifiedCayleySMDE.m) with single-LU Cayley formation, fast
 %   O((l+m)log(l+m)) shift selection, exact phi(q) bounds, and scale-invariant
@@ -9,8 +9,9 @@ if nargin < 1 || isempty(runMode), runMode = 'all'; end
 runMode = lower(char(string(runMode)));
 doU123 = strcmp(runMode, 'all') || strcmp(runMode, 'u123');
 doU4   = strcmp(runMode, 'all') || strcmp(runMode, 'u45');
-doU5   = strcmp(runMode, 'all') || strcmp(runMode, 'u45') || strcmp(runMode, 'u5') || strcmp(runMode, 'u5_small') || strcmp(runMode, 'u5_n1');
+doU5   = strcmp(runMode, 'all') || strcmp(runMode, 'u45') || strcmp(runMode, 'u5') || strcmp(runMode, 'u5_small') || strcmp(runMode, 'u5_large') || strcmp(runMode, 'u5_n1');
 onlyU5Small = strcmp(runMode, 'u5_small');
+onlyU5Large = strcmp(runMode, 'u5_large');
 onlyU5N1    = strcmp(runMode, 'u5_n1');
 
 root = fileparts(fileparts(mfilename('fullpath')));
@@ -459,7 +460,7 @@ optsU5 = struct('useFastShift',true,'useExactRho',true,'tolMode','relative', ...
     'earlyStop',true,'maxSeriesOrder',100000);
 optsU5D = optsU5; optsU5D.residualContinue = true;
 
-if (onlyU5Small || onlyU5N1) && isfield(u, 'expU5')
+if (onlyU5Small || onlyU5Large || onlyU5N1) && isfield(u, 'expU5')
     u5Results = u.expU5.results;
     errHist = u.expU5.errHist;
     extraBase = u.expU5.extraBase;
@@ -476,7 +477,7 @@ for di = 1:size(u5Defs, 1)
     tag = u5Defs{di, 1};
     fam = u5Defs{di, 2};
     lDef = u5Defs{di, 3};
-    if (onlyU5Small && lDef >= 1200) || (onlyU5N1 && di ~= 1)
+    if (onlyU5Small && lDef >= 1200) || (onlyU5Large && lDef < 1200) || (onlyU5N1 && di ~= 1)
         fprintf('  %-3s skipped (preserving existing result)\n', tag);
         continue;
     end
@@ -515,8 +516,8 @@ for di = 1:size(u5Defs, 1)
         end
 
         % Run term, block, doubling (include shift selection inside timed call;
-        % small/medium l<1200: 1 untimed warm-up + median of 7 measured calls;
-        % large l>=1200: single timed call in the warmed session)
+        % small/medium l<1200: 3 untimed warm-ups + median of 7 measured calls;
+        % large l>=1200: 1 untimed warm-up + median of 3 measured calls)
         runTerm = true;
         if l >= 1200
             % Quick check of predicted n before running term on 1200x1138
@@ -535,37 +536,37 @@ for di = 1:size(u5Defs, 1)
         if l < 1200
             nWarm = 3; nReps = 7;
         else
-            nWarm = 0; nReps = 1;
+            nWarm = 1; nReps = 3;
         end
 
         if runTerm
-            [XT, mT, tT] = runRepeatedSolver(@() solveUnifiedCayleySMDE(p, 'term', oBase), nWarm, nReps);
+            [XT, mT, tT, ~, sdT, tsT] = runRepeatedSolver(@() solveUnifiedCayleySMDE(p, 'term', oBase), nWarm, nReps);
             [renT, histT] = computeRENHist(XT, Xref);
             resT = mT.stationaryResidual; nT = mT.truncationOrder;
         else
-            renT = NaN; histT = nan(1, N); tT = NaN; resT = NaN; nT = nTmp;
+            renT = NaN; histT = nan(1, N); tT = NaN; sdT = NaN; tsT = []; resT = NaN; nT = nTmp;
         end
-        [XB, mB, tB] = runRepeatedSolver(@() solveUnifiedCayleySMDE(p, 'block', oBase), nWarm, nReps);
+        [XB, mB, tB, ~, sdB, tsB] = runRepeatedSolver(@() solveUnifiedCayleySMDE(p, 'block', oBase), nWarm, nReps);
         [renB, histB] = computeRENHist(XB, Xref);
-        [XD, mD, tD] = runRepeatedSolver(@() solveUnifiedCayleySMDE(p, 'doubling', oDbl), nWarm, nReps);
+        [XD, mD, tD, ~, sdD, tsD] = runRepeatedSolver(@() solveUnifiedCayleySMDE(p, 'doubling', oDbl), nWarm, nReps);
         [renD, histD] = computeRENHist(XD, Xref);
-        [XS, mS, tS] = runRepeatedSolver(@() solveSylvesterExpm(p), nWarm, nReps);
+        [XS, mS, tS, ~, sdS, tsS] = runRepeatedSolver(@() solveSylvesterExpm(p), nWarm, nReps);
         [renS, ~] = computeRENHist(XS, Xref);
 
         rec = struct('tag', tag, 'fam', fam, 'l', l, 'm', m, 'T', T, 'N', N, ...
             'q', mD.q, 'phi', mD.phi, 'n', mD.truncationOrder, 'r', mD.doublingSteps, 'rc', mD.continueSteps, ...
-            'tT', tT, 'renT', renT, 'resT', resT, 'nT', nT, ...
-            'tB', tB, 'renB', renB, 'resB', mB.stationaryResidual, ...
-            'tD', tD, 'renD', renD, 'resD', mD.stationaryResidual, ...
-            'tS', tS, 'renS', renS, 'resS', mS.stationaryResidual, ...
+            'tT', tT, 'sdT', sdT, 'tsT', tsT, 'renT', renT, 'resT', resT, 'nT', nT, ...
+            'tB', tB, 'sdB', sdB, 'tsB', tsB, 'renB', renB, 'resB', mB.stationaryResidual, ...
+            'tD', tD, 'sdD', sdD, 'tsD', tsD, 'renD', renD, 'resD', mD.stationaryResidual, ...
+            'tS', tS, 'sdS', sdS, 'tsS', tsS, 'renS', renS, 'resS', mS.stationaryResidual, ...
             'nWarm', nWarm, 'nReps', nReps, ...
             'statusD', ternary(mD.stationaryResidual <= 1e-11, 'OK', 'TM'), ...
             'statusB', ternary(mB.stationaryResidual <= 1e-11, 'OK', 'TM'), ...
             'statusT', ternary(~isnan(resT) && resT <= 1e-11, 'OK', ternary(isnan(resT), 'SKIP', 'TM')));
         u5Results{di, hi} = rec;
-        fprintf('  %-3s (%4dx%-4d) T=%2d q=%.4g phi=%.5f n=%5d r=%2d(rc=%d) [w=%d,rep=%d] | T:%.4fs/%.2e | B:%.4fs/%.2e | D:%.4fs/%.2e(%s) | Syl:%.4fs/%.2e\n', ...
+        fprintf('  %-3s (%4dx%-4d) T=%2d q=%.4g phi=%.5f n=%5d r=%2d(rc=%d) [w=%d,rep=%d] | T:%.4f(sd=%.4f)/%.2e | B:%.4f(sd=%.4f)/%.2e | D:%.4f(sd=%.4f)/%.2e(%s) | Syl:%.4f(sd=%.4f)/%.2e\n', ...
             tag, l, m, T, rec.q, rec.phi, rec.n, rec.r, rec.rc, nWarm, nReps, ...
-            rec.tT, rec.renT, rec.tB, rec.renB, rec.tD, rec.renD, rec.statusD, rec.tS, rec.renS);
+            rec.tT, rec.sdT, rec.renT, rec.tB, rec.sdB, rec.renB, rec.tD, rec.sdD, rec.renD, rec.statusD, rec.tS, rec.sdS, rec.renS);
 
         % Save error histories for N1, NN1, M1 (Figs. 5.9-5.11)
         if ismember(tag, {'N1', 'NN1', 'M1'})
@@ -597,7 +598,7 @@ for di = 1:size(u5Defs, 1)
 end
 
 % Additional Table 5.10 baselines on N2 (T=1) and NN2 (T=1)
-if ~onlyU5N1
+if ~onlyU5N1 && ~onlyU5Large
 extraBase = struct();
 for tagCell = {'N2', 'NN2'}
     tag = tagCell{1};
@@ -619,7 +620,7 @@ for tagCell = {'N2', 'NN2'}
 end
 end
 
-if ~onlyU5Small && ~onlyU5N1
+if ~onlyU5Small && ~onlyU5Large && ~onlyU5N1
     % Table 5.11 individual-method diagnostics on N3 (1200x1138)
     [AN3, BN3, CN3] = buildStandardPair('N3', dataDir);
     diagN3 = struct();
@@ -928,7 +929,7 @@ function v = ternary(cond, a, b)
 if cond, v = a; else, v = b; end
 end
 
-function [Xout, metaOut, tMed] = runRepeatedSolver(fnHandle, nWarm, nReps)
+function [Xout, metaOut, tMed, tMean, tStd, ts] = runRepeatedSolver(fnHandle, nWarm, nReps)
 for w = 1:nWarm
     fnHandle();
 end
@@ -938,6 +939,12 @@ for k = 1:nReps
     ts(k) = metaOut.t_total;
 end
 tMed = median(ts);
+tMean = mean(ts);
+if nReps > 1
+    tStd = std(ts);
+else
+    tStd = 0;
+end
 end
 
 function [tMed, ren, hist, nReps] = runRepeatedOde(p, solverName, relTol, absTol, maxSec, Xref)

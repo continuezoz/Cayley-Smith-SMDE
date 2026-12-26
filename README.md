@@ -2,7 +2,7 @@
 
 This standalone MATLAB package reproduces **all** numerical experiments, process-tree memory measurements, and publication figures for:
 
-> *Efficient and Accurate Iterative Algorithms for the Sylvester Matrix Differential Equation in Switched Systems*  
+> *Efficient and Accurate Iterative Algorithms for the Sylvester Matrix Differential Equation*  
 > Journal of the Franklin Institute (Manuscript ID: `FI-D-26-00939R1`).
 
 **Repository:** <https://github.com/continuezoz/Cayley-Smith-SMDE>  
@@ -26,7 +26,7 @@ This standalone MATLAB package reproduces **all** numerical experiments, process
   - Problem builders & utilities: `buildScalingCase.m`, `buildBoundaryCase.m`, `buildSensitivityCase.m`, `evaluateCayleyFactor.m`, `propagateFromSteadyState.m`, `readMatrixMarket.m`, `trajectoryErrors.m`.
 - `benchmarks/`
   - `verify_and_pilot.m` — Verifies the $O((l+m)\log(l+m))$ shift optimizer against exhaustive enumeration across 62 configurations (max $|\Delta\phi| = 2.22\times 10^{-16}$).
-  - `run_r3_unify_all.m` — Reproduces Sections 5.1–5.3, 5.6, and 5.7 in MATLAB R2026b (`'all'`, `'u123'`, or `'u45'`), saving `data/r3_unified_all.mat`: 100×80 repeatability (Table 5.1), eight-size scaling (Table 5.2, Fig. 5.1), shift & tolerance sensitivity (Figs. 5.3–5.4), 12 challenging 20×16 tests (Table 5.6), and all 18 standard matrix benchmark configurations + baselines + `N3` resource probes (Tables 5.7–5.11, Figs. 5.9–5.11).
+  - `run_r3_unify_all.m` — Reproduces Sections 5.1–5.3, 5.6, and 5.7 in MATLAB R2026b (`'all'`, `'u123'`, `'u45'`, `'u5'`, `'u5_small'`, or `'u5_large'`), saving `data/r3_unified_all.mat`: 100×80 repeatability (Table 5.1), eight-size scaling (Table 5.2, Fig. 5.1), shift & tolerance sensitivity (Figs. 5.3–5.4), 12 challenging 20×16 tests (Table 5.6), and all 18 standard matrix benchmark configurations + baselines + `N3` resource probes (Tables 5.7–5.11, Figs. 5.9–5.11).
   - `run_r3_consensus.m` — Reproduces Sections 5.4–5.5 in MATLAB R2026b, saving `data/r3_consensus.mat`: 62-config + multiscale shift audit, `bcsstk01.mtx` N1 forensic audit, symmetric/non-symmetric/strongly rectangular scaling with median stage breakdowns (Table 5.4, Fig. 5.6), 20-step Arnoldi Ritz shifts, five-regime switched-system amortization, work-precision diagrams (Fig. 5.5), and strong nonnormal / defective Jordan / near-imaginary-axis stress tests with $\epsilon$-pseudospectral abscissas (Table 5.5).
   - `run_r3_experiments.m` — Generates rounding/conditioning sweeps (Fig. 5.8) and auxiliary R2026b results (`data/r3_results.mat`).
   - `run_r3_supplements.m` — Reproduces the two-switch six-mode NASA-TP-2484 flexible-antenna simulation and 14-state closed-loop LQR tracking validation (Section 5.8, Fig. 5.12, Table 5.13).
