@@ -15,7 +15,7 @@ function [trajectory, meta, XstarApprox] = solveUnifiedCayleySMDE(problem, mode,
 %     .ampFactor         (default 1.0)       - G_T bound in tau = eps / (1 + G_T)
 %     .maxSeriesOrder    (default 1e6)       - cap on predicted series order n
 %     .earlyStop         (default true)      - tail-bounded early stop in doubling
-%     .residualContinue  (default false)     - extra doubling steps if r_n > tol
+%     .residualContinue  (default true for 'doubling', false otherwise) - extra doubling steps if r_n > tol
 %     .maxContinueSteps  (default 8)         - max residual-guided continuation steps
 %     .exactBinary       (default false)     - exact binary sum to order n
 %     .cayleyShift       (optional)          - override q manually
@@ -34,7 +34,7 @@ tolMode          = lower(string(getOpt(opts, 'tolMode', 'relative')));
 ampFactor        = getOpt(opts, 'ampFactor', 1.0);
 maxSeriesOrder   = getOpt(opts, 'maxSeriesOrder', 1000000);
 earlyStop        = getOpt(opts, 'earlyStop', true);
-residualContinue = getOpt(opts, 'residualContinue', false);
+residualContinue = getOpt(opts, 'residualContinue', mode == "doubling");
 maxContinueSteps = getOpt(opts, 'maxContinueSteps', 8);
 exactBinary      = getOpt(opts, 'exactBinary', false);
 computeCond      = getOpt(opts, 'computeCond', false);

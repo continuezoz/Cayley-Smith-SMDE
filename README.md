@@ -26,17 +26,18 @@ This standalone MATLAB package reproduces **all** numerical experiments, process
   - Problem builders & utilities: `buildScalingCase.m`, `buildBoundaryCase.m`, `buildSensitivityCase.m`, `evaluateCayleyFactor.m`, `propagateFromSteadyState.m`, `readMatrixMarket.m`, `trajectoryErrors.m`.
 - `benchmarks/`
   - `verify_and_pilot.m` — Verifies the $O((l+m)\log(l+m))$ shift optimizer against exhaustive enumeration across 62 configurations (max $|\Delta\phi| = 2.22\times 10^{-16}$).
-  - `run_r3_unify_all.m` — Reproduces Sections 5.1–5.3, 5.6, and 5.7 in MATLAB R2026b (`'all'`, `'u123'`, `'u45'`, `'u5'`, `'u5_small'`, or `'u5_large'`), saving `data/r3_unified_all.mat`: 100×80 repeatability (Table 5.1), eight-size scaling (Table 5.2, Fig. 5.1), shift & tolerance sensitivity (Figs. 5.3–5.4), 12 challenging 20×16 tests (Table 5.6), and all 18 standard matrix benchmark configurations + baselines + `N3` resource probes (Tables 5.7–5.11, Figs. 5.9–5.11).
-  - `run_r3_consensus.m` — Reproduces Sections 5.4–5.5 in MATLAB R2026b, saving `data/r3_consensus.mat`: 62-config + multiscale shift audit, `bcsstk01.mtx` N1 forensic audit, symmetric/non-symmetric/strongly rectangular scaling with median stage breakdowns (Table 5.4, Fig. 5.6), 20-step Arnoldi Ritz shifts, five-regime switched-system amortization, work-precision diagrams (Fig. 5.5), and strong nonnormal / defective Jordan / near-imaginary-axis stress tests with $\epsilon$-pseudospectral abscissas (Table 5.5).
-  - `run_r3_experiments.m` — Generates rounding/conditioning sweeps (Fig. 5.8) and auxiliary R2026b results (`data/r3_results.mat`).
-  - `run_r3_supplements.m` — Reproduces the two-switch six-mode NASA-TP-2484 flexible-antenna simulation and 14-state closed-loop LQR tracking validation (Section 5.8, Fig. 5.12, Table 5.13).
-  - `run_r3_memory.ps1` — Portable cold-process Windows process-tree working-set profiling for all six matrix-form solvers at `320×256`, `640×512`, and `1000×800` (Fig. 5.7).
-  - `run_r3_memory_krylov.ps1` — Portable cold-process Windows process-tree working-set profiling for `term`, `block`, `doubling`, `EGA-exp`, and `EBA-exp` at `160×128`, `320×256`, and `640×512` (Table 5.3, Fig. 5.2).
-  - `generate_r3_figures.m` & `generate_r3_unified_figures.m` — Export all 12 vector PDF and 300-dpi PNG figures used in the manuscript.
+  - `run_r3_unify_all.m` — Reproduces Sections 5.1–5.3, 5.6, and 5.7 in MATLAB R2026b (`'all'`, `'u123'`, `'u45'`, `'u5'`, `'u5_small'`, or `'u5_large'`), saving `data/r3_unified_all.mat`: 100×80 repeatability (Table 5.1), eight-size scaling (Table 5.2), shift & tolerance sensitivity (Fig. 5.1), 12 challenging 20×16 tests (Table 5.6), and all 18 standard matrix benchmark configurations + baselines + `N3` resource probes (Tables 5.7–5.11, Figs. 5.6–5.8).
+  - `run_r3_consensus.m` — Reproduces Sections 5.4–5.5 in MATLAB R2026b, saving `data/r3_consensus.mat`: 62-config + multiscale shift audit, `bcsstk01.mtx` N1 forensic audit, symmetric/non-symmetric/strongly rectangular scaling with median stage breakdowns (Table 5.4, Fig. 5.3), 20-step Arnoldi Ritz shifts, five-regime switched-system amortization, work-precision diagrams (Fig. 5.2), and strong nonnormal / defective Jordan / near-imaginary-axis stress tests with $\epsilon$-pseudospectral abscissas (Table 5.5).
+  - `run_r3_final_closure.m` — Verifies the `residualContinue` default for `'doubling'` (`Defective-Jordan`), runs stiff non-symmetric `Stiff-NS` scaling (`400×320`, `800×640`, $\alpha=-0.01$, bottom rows of Table 5.4), and benchmarks the 3-way five-regime `1000×800` switched system including custom cached-Schur Bartels--Stewart (`data/r3_final_closure.mat`).
+  - `run_r3_experiments.m` — Generates rounding/conditioning sweeps (Fig. 5.5) and auxiliary R2026b results (`data/r3_results.mat`).
+  - `run_r3_supplements.m` — Reproduces the two-switch six-mode NASA-TP-2484 flexible-antenna simulation and 14-state closed-loop LQR tracking validation (Section 5.8, Fig. 5.9, Tables 5.13–5.14).
+  - `run_r3_memory.ps1` — Portable cold-process Windows process-tree working-set profiling for all six matrix-form solvers at `320×256`, `640×512`, and `1000×800` (Fig. 5.4).
+  - `run_r3_memory_krylov.ps1` — Portable cold-process Windows process-tree working-set profiling for `term`, `block`, `doubling`, `EGA-exp`, and `EBA-exp` at `160×128`, `320×256`, and `640×512` (Table 5.3).
+  - `generate_r3_figures.m` & `generate_r3_unified_figures.m` — Export vector PDF and 300-dpi PNG figures (9 active figures `Fig. 5.1`–`5.9` appear in the final streamlined manuscript).
 - `data/`
   - Six SuiteSparse / Harwell--Boeing Matrix Market files used in Section 5.7: `bcsstk01.mtx` (48×48), `bcsstm22.mtx` (138×138), `1138_bus.mtx` (1138×1138), `bcsstk02.mtx` (66×66), `bcsstk04.mtx` (132×132), and `bcsstk27.mtx` (1224×1224).
-  - `r3_memory.csv` — Cold-process working-set measurements for all 18 `(size, method)` pairs in Section 5.4 (Fig. 5.7).
-  - `r3_memory_krylov.csv` — Cold-process working-set measurements for all 30 `(size, campaign, method)` pairs in Section 5.2 (Table 5.3, Fig. 5.2).
+  - `r3_memory.csv` — Cold-process working-set measurements for all 18 `(size, method)` pairs in Section 5.4 (Fig. 5.4).
+  - `r3_memory_krylov.csv` — Cold-process working-set measurements for all 30 `(size, campaign, method)` pairs in Section 5.2 (Table 5.3).
 
 ## Quick Reproduction
 ```matlab
@@ -45,6 +46,7 @@ verify_and_pilot();          % Shift optimizer verification (62 configs)
 run_r3_experiments();        % Rounding/conditioning sweep -> data/r3_results.mat
 run_r3_supplements();        % Two-switch flexible antenna simulation
 run_r3_consensus();          % Sections 5.4-5.5 -> data/r3_consensus.mat
+run_r3_final_closure();      % Stiff-NS & cached-Schur switched -> data/r3_final_closure.mat
 run_r3_unify_all('all');     % Sections 5.1-5.3, 5.6-5.7 -> data/r3_unified_all.mat
 ```
 On Windows PowerShell (override `$env:MATLAB_EXE` if `matlab` is not on `PATH`):
@@ -59,7 +61,7 @@ generate_r3_unified_figures();
 ```
 
 ## Baseline Solver Settings Summary
-- **Unified Algorithm 1 (`term`/`block`/`doubling`):** Single LU factorization per coefficient matrix; exact $O((l+m)\log(l+m))$ joint shift optimizer; exact $\phi(q)$ bound ($M_D=1$ default); scale-invariant target $\tau_{\mathrm{rel}}$; optional `residualContinue=true` for `doubling` (`false` by code default; enabled via `opts` with `maxContinueSteps=8` in benchmarks).
+- **Unified Algorithm 1 (`term`/`block`/`doubling`):** Single LU factorization per coefficient matrix; exact $O((l+m)\log(l+m))$ joint shift optimizer; exact $\phi(q)$ bound ($M_D=1$ default); scale-invariant target $\tau_{\mathrm{rel}}$; `residualContinue` enabled by default for `'doubling'` (`false` for `'term'`/`'block'`, `maxContinueSteps=8`; pass `'residualContinue', false` to disable for ablation).
 - **Bartels--Stewart:** MATLAB `sylvester(A, B, -C)` followed by `expm(A*dt)` / `expm(B*dt)` propagation.
 - **Multi-shift ADI:** Dense Simoncini (2016) formulation with Penzl-style cyclic shifts (`numShifts=8`, `12` on N1 audit).
 - **Matrix-form BDF2 / ROS2:** Real Schur forms precomputed once (`schur(A,'real')`, `schur(B,'real')`), solving shifted Sylvester steps in Schur coordinates so principal storage is $O(l^2+m^2+lm)$.
