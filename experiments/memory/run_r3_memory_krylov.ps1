@@ -1,4 +1,4 @@
-# Cold-process process-tree peak working set measurement for Section 5.2 (Table 5.3, Fig. 5.2).
+# Cold-process process-tree peak working set measurement for Section 5.2 (Table 5.3).
 # Measures term, block, doubling, EGA-exp, and EBA-exp at 160x128, 320x256, and 640x512 in MATLAB R2026b.
 # Usage: powershell -ExecutionPolicy Bypass -File experiments\memory\run_r3_memory_krylov.ps1
 

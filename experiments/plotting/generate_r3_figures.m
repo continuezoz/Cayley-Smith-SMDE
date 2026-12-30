@@ -266,28 +266,29 @@ xlabel(ax5b, 'Time t (s)'); ylabel(ax5b, 'Mode-3 disp. a_3');
 title(ax5b, '(b) Mode 3 across switch 2 (t = 300 s)', 'FontWeight', 'normal');
 xlim(ax5b, [280, 360]);
 
-% Panel (c): Closed-loop attitude tracking error e_y(t)
+% Panel (c): Closed-loop attitude tracking error e_y(t) (piecewise across t=300+)
 ax5c = nexttile(tl5, 3); hold(ax5c, 'on'); grid(ax5c, 'on'); box(ax5c, 'on');
-plot(ax5c, tPost, cl.ey_as, '--', 'Color', cBlk, 'LineWidth', 1.2);
-plot(ax5c, tPost, cl.ey_sm, '-', 'Color', cDbl, 'LineWidth', 1.4);
+tSeg = [ant.t1, NaN, ant.t2];
+plot(ax5c, tSeg, [cl.ey_as1, NaN, cl.ey_as2_full], '--', 'Color', cBlk, 'LineWidth', 1.2);
+plot(ax5c, tSeg, [cl.ey_sm1, NaN, cl.ey_sm2_full], '-', 'Color', cDbl, 'LineWidth', 1.4);
 xline(ax5c, 0, 'k:', 'LineWidth', 0.9);
 xline(ax5c, 300, 'k:', 'LineWidth', 0.9);
 xlabel(ax5c, 'Time t (s)'); ylabel(ax5c, 'Tracking error e_y(t)');
 title(ax5c, '(c) Closed-loop output tracking error', 'FontWeight', 'normal');
 xlim(ax5c, [-12, 600]);
-eyPad = max(abs(cl.ey_as)) * 1.15;
+eyPad = cl.max_ey_as * 1.15;
 ylim(ax5c, [-eyPad, eyPad]);
 
-% Panel (d): Closed-loop feedback control correction du_fb(t)
+% Panel (d): Closed-loop feedback control correction du_fb(t) (piecewise incl. t=300+ spike)
 ax5d = nexttile(tl5, 4); hold(ax5d, 'on'); grid(ax5d, 'on'); box(ax5d, 'on');
-plot(ax5d, tPost, cl.du_as, '--', 'Color', cBlk, 'LineWidth', 1.15);
-plot(ax5d, tPost, cl.du_sm, '-', 'Color', cDbl, 'LineWidth', 1.4);
+plot(ax5d, tSeg, [cl.du_as1, NaN, cl.du_as2_full], '--', 'Color', cBlk, 'LineWidth', 1.15);
+plot(ax5d, tSeg, [cl.du_sm1, NaN, cl.du_sm2_full], '-', 'Color', cDbl, 'LineWidth', 1.4);
 xline(ax5d, 0, 'k:', 'LineWidth', 0.9);
 xline(ax5d, 300, 'k:', 'LineWidth', 0.9);
 xlabel(ax5d, 'Time t (s)'); ylabel(ax5d, 'Feedback input \Deltau_{fb}(t)');
 title(ax5d, '(d) Closed-loop feedback control spike', 'FontWeight', 'normal');
 xlim(ax5d, [-12, 600]);
-duPad = max(abs(cl.du_as)) * 1.15;
+duPad = cl.max_du_as * 1.15;
 ylim(ax5d, [-duPad, duPad]);
 
 % Panel (e): Closed-loop physical six-mode vibration energy over [0, 600] s

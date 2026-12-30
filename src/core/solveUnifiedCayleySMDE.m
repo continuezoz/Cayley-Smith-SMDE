@@ -11,6 +11,8 @@ function [trajectory, meta, XstarApprox] = solveUnifiedCayleySMDE(problem, mode,
 %     .precompEigA/B     (optional)          - cached eigenvalues (switched reuse)
 %     .precompExpA/B     (optional)          - cached expm(A*dt), expm(B*dt)
 %     .useExactRho       (default true)      - exact phi(q) vs legacy xi-inflated beta
+%     .similarityBound   (default 1.0)       - verified M_D >= 1 in Eq. (3.5)
+%     .contractionBound  (default [])        - optional verified sigma in [0,1)
 %     .tolMode           (default 'relative')- 'relative' (scale-invariant) or 'absolute'
 %     .ampFactor         (default 1.0)       - G_T bound in tau = eps / (1 + G_T)
 %     .maxSeriesOrder    (default 1e6)       - cap on predicted series order n
@@ -30,6 +32,8 @@ useFastShift     = getOpt(opts, 'useFastShift', true);
 shiftSpectra     = lower(string(getOpt(opts, 'shiftSpectra', 'eig')));
 arnoldiSteps     = getOpt(opts, 'arnoldiSteps', 20);
 useExactRho      = getOpt(opts, 'useExactRho', true);
+similarityBound  = double(getOpt(opts, 'similarityBound', 1.0));
+contractionBound = getOpt(opts, 'contractionBound', []);
 tolMode          = lower(string(getOpt(opts, 'tolMode', 'relative')));
 ampFactor        = getOpt(opts, 'ampFactor', 1.0);
 maxSeriesOrder   = getOpt(opts, 'maxSeriesOrder', 1000000);
@@ -122,7 +126,9 @@ else
 end
 
 % --- Stage 3: Truncation Order Selection ---
-if useExactRho
+if ~isempty(contractionBound)
+    beta = double(contractionBound);
+elseif useExactRho
     beta = phi;
 else
     beta = ((1 + rhoA) / 2) * ((1 + rhoB) / 2);
@@ -131,7 +137,7 @@ chatNorm = norm(Chat, 'fro');
 normC = max(norm(C, 'fro'), eps);
 if tolMode == "relative"
     % Scale-invariant relative target: guarantees both r_n <= eps and
-    % max_t ||E(t)||_F / ||X_*||_F <= eps in exact arithmetic (Proposition 3.5).
+    % max_t ||E(t)||_F / ||X_*||_F <= eps in exact arithmetic (Corollary 3.2, Eq. (3.6)).
     scaleAB = max(norm(A, 'fro') + norm(B, 'fro'), eps);
     tau = (tol / (1 + ampFactor)) * (normC / scaleAB);
 else
@@ -145,7 +151,7 @@ elseif beta >= 1
     error("solveUnifiedCayleySMDE:NonContractive", ...
         "Spectral factor beta = %.6g >= 1; Cayley-Smith series may not converge.", beta);
 else
-    ratio = tau * (1 - beta) / chatNorm;
+    ratio = tau * (1 - beta) / (similarityBound * chatNorm);
     if ratio >= 1
         order = 0;
     else
@@ -292,7 +298,7 @@ else
                         continueSteps = continueSteps + 1;
                         doublingSteps = doublingSteps + 1;
                         matMultCount = matMultCount + 2;
-                        if ~isfinite(resNew) || resNew > bestRes * 1.05 && continueSteps >= 2
+                        if ~isfinite(resNew)
                             break;
                         end
                         X = Xnew;

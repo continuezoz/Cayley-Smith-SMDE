@@ -1,6 +1,6 @@
 function run_r3_experiments()
 %RUN_R3_EXPERIMENTS Complete MATLAB R2026b benchmark suite for JFI Round 2.
-%   Saves all structured results into data/r3_results.mat
+%   Saves all structured results into data/results/r3_results.mat
 %   and exports concise CSV summary tables.
 
 root = fileparts(fileparts(fileparts(mfilename('fullpath'))));

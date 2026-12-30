@@ -150,8 +150,18 @@ for k = 2:numel(t2)
     eTmpS = Ecl * eTmpS; e_sm2(:,k-1) = eTmpS;
 end
 tPost = [t1, t2(2:end)];
+e_as2_full = [e2_as_init, e_as2];
+e_sm2_full = [e2_sm_init, e_sm2];
 e_as_all = [e_as1, e_as2];
 e_sm_all = [e_sm1, e_sm2];
+ey_as1 = e_as1(1,:); ey_as2_full = e_as2_full(1,:);
+ey_sm1 = e_sm1(1,:); ey_sm2_full = e_sm2_full(1,:);
+du_as1 = -K_lqr * e_as1; du_as2_full = -K_lqr * e_as2_full;
+du_sm1 = -K_lqr * e_sm1; du_sm2_full = -K_lqr * e_sm2_full;
+max_ey_as = max([abs(ey_as1), abs(ey_as2_full)]);
+max_du_as = max([abs(du_as1), abs(du_as2_full)]);
+max_ey_sm = max([abs(ey_sm1), abs(ey_sm2_full)]);
+max_du_sm = max([abs(du_sm1), abs(du_sm2_full)]);
 ey_as_cl = e_as_all(1,:); ey_sm_cl = e_sm_all(1,:);
 du_as_cl = -K_lqr * e_as_all; du_sm_cl = -K_lqr * e_sm_all;
 eta_as_cl = [eta1_as, eta2_as] + e_as_all(3:14,:);
@@ -160,21 +170,21 @@ E_as_cl = computeModalEnergy(eta_as_cl, w, mm);
 E_sm_cl = computeModalEnergy(eta_sm_cl, w, mm);
 intE_as_cl = trapz(tPost, E_as_cl);
 intE_sm_cl = trapz(tPost, E_sm_cl);
-intDu2_as = trapz(tPost, du_as_cl.^2);
-intDu2_sm = trapz(tPost, du_sm_cl.^2);
+intDu2_as = trapz(t1, du_as1.^2) + trapz(t2, du_as2_full.^2);
+intDu2_sm = trapz(t1, du_sm1.^2) + trapz(t2, du_sm2_full.^2);
 
-% Nominal feedforward input peak over [0,600]
+% Nominal feedforward input peak over [0,600] (including t=300+)
 u_ff1 = zeros(1, numel(t1));
 for k = 1:numel(t1), u_ff1(k) = ([-nus(2)^2, 0] * expm(S{2}*t1(k)) * v0); end
-u_ff2 = zeros(1, numel(t2)-1);
-for k = 2:numel(t2), u_ff2(k-1) = ([-nus(3)^2, 0] * expm(S{3}*(t2(k)-300)) * vAt300); end
-u_ff_max = max(abs([u_ff1, u_ff2]));
+u_ff2_full = zeros(1, numel(t2));
+for k = 1:numel(t2), u_ff2_full(k) = ([-nus(3)^2, 0] * expm(S{3}*(t2(k)-300)) * vAt300); end
+u_ff_max = max(abs([u_ff1, u_ff2_full]));
 
 % 2% settling time of ||e(t)||_2 after Switch 1 and Switch 2
 en1_as = vecnorm(e_as1);
 idx1 = find(en1_as > 0.02 * en1_as(1), 1, 'last');
 if isempty(idx1), ts1_as = 0; else, ts1_as = t1(min(idx1+1, numel(t1))); end
-en2_as = vecnorm([e2_as_init, e_as2]);
+en2_as = vecnorm(e_as2_full);
 idx2 = find(en2_as > 0.02 * en2_as(1), 1, 'last');
 if isempty(idx2), ts2_as = 0; else, ts2_as = t2(min(idx2+1, numel(t2))) - 300; end
 
@@ -182,17 +192,25 @@ if isempty(idx2), ts2_as = 0; else, ts2_as = t2(min(idx2+1, numel(t2))) - 300; e
 optsOde = odeset('RelTol', 1e-11, 'AbsTol', 1e-13);
 [~, e1_ode] = ode113(@(~,y) Acl*y, t1, e_as1(:,1), optsOde);
 odeCheckDiff = max(vecnorm(e1_ode.' - e_as1)) / max(vecnorm(e_as1));
-fprintf('CL peak |u_ff| = %.4f\n', u_ff_max);
+fprintf('CL peak |u_ff| = %.6f | peak|du_fb|/|u_ff| = %.4f\n', u_ff_max, max_du_as / u_ff_max);
 fprintf('CL AS  : max|e_y|=%.5e max|du_fb|=%.5e int(du^2)=%.5f ts1=%.2fs ts2=%.2fs E_pk=%.5e intE=%.5f\n', ...
-    max(abs(ey_as_cl)), max(abs(du_as_cl)), intDu2_as, ts1_as, ts2_as, max(E_as_cl), intE_as_cl);
+    max_ey_as, max_du_as, intDu2_as, ts1_as, ts2_as, max(E_as_cl), intE_as_cl);
+fprintf('CL AS  : du_fb(0+)=%.5e du_fb(300-)=%.5e du_fb(300+)=%.5e du_fb(300.05)=%.5e\n', ...
+    du_as1(1), du_as1(end), du_as2_full(1), du_as2_full(2));
 fprintf('CL SMDE: max|e_y|=%.2e max|du_fb|=%.2e int(du^2)=%.2e E_pk=%.5e intE=%.5f\n', ...
-    max(abs(ey_sm_cl)), max(abs(du_sm_cl)), intDu2_sm, max(E_sm_cl), intE_sm_cl);
+    max_ey_sm, max_du_sm, intDu2_sm, max(E_sm_cl), intE_sm_cl);
 fprintf('CL ode113 cross-check rel. diff (Regime 1 AS) = %.2e\n', odeCheckDiff);
 
 cl = struct('gammaE', gammaE, 'careRel', careRel, 'maxReAct', max(real(eig(Aa - Ba * Ka))), ...
     'normK', norm(K_lqr, 2), 'u_ff_max', u_ff_max, ...
     'tPost', tPost, 'ey_as', ey_as_cl, 'ey_sm', ey_sm_cl, ...
     'du_as', du_as_cl, 'du_sm', du_sm_cl, ...
+    'ey_as1', ey_as1, 'ey_as2_full', ey_as2_full, ...
+    'ey_sm1', ey_sm1, 'ey_sm2_full', ey_sm2_full, ...
+    'du_as1', du_as1, 'du_as2_full', du_as2_full, ...
+    'du_sm1', du_sm1, 'du_sm2_full', du_sm2_full, ...
+    'max_ey_as', max_ey_as, 'max_du_as', max_du_as, ...
+    'max_ey_sm', max_ey_sm, 'max_du_sm', max_du_sm, ...
     'eNorm_as1', en1_as, 'eNorm_as2', vecnorm(e_as2), ...
     'eNorm_sm1', vecnorm(e_sm1), 'eNorm_sm2', vecnorm(e_sm2), ...
     'eta_as_cl', eta_as_cl, 'eta_sm_cl', eta_sm_cl, ...
