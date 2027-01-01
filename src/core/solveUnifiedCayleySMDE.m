@@ -134,11 +134,17 @@ else
     beta = ((1 + rhoA) / 2) * ((1 + rhoB) / 2);
 end
 chatNorm = norm(Chat, 'fro');
-normC = max(norm(C, 'fro'), eps);
+normC = norm(C, 'fro');
+if normC == 0
+    normC = 1;
+end
 if tolMode == "relative"
     % Scale-invariant relative target: guarantees both r_n <= eps and
     % max_t ||E(t)||_F / ||X_*||_F <= eps in exact arithmetic (Corollary 3.2, Eq. (3.6)).
-    scaleAB = max(norm(A, 'fro') + norm(B, 'fro'), eps);
+    scaleAB = norm(A, 'fro') + norm(B, 'fro');
+    if scaleAB == 0
+        scaleAB = 1;
+    end
     tau = (tol / (1 + ampFactor)) * (normC / scaleAB);
 else
     tau = tol / (1 + ampFactor);
@@ -173,7 +179,10 @@ doublingSteps = 0;
 continueSteps = 0;
 matMultCount = 0;
 residualTolerance = max(10 * tol, 100 * eps);
-normOrigC = max(norm(origC, 'fro'), eps);
+normOrigC = norm(origC, 'fro');
+if normOrigC == 0
+    normOrigC = 1;
+end
 
 if order == 0 && ~residualContinue
     XstarApprox = Chat;

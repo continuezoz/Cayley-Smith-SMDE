@@ -265,6 +265,10 @@ xline(ax5b, 300, 'k:', 'LineWidth', 0.9);
 xlabel(ax5b, 'Time t (s)'); ylabel(ax5b, 'Mode-3 disp. a_3');
 title(ax5b, '(b) Mode 3 across switch 2 (t = 300 s)', 'FontWeight', 'normal');
 xlim(ax5b, [280, 360]);
+a3Max = max(abs([ant.etaAll_as(5, idxZ2), ant.etaAll_smde(5, idxZ2)]));
+if a3Max > 0
+    ylim(ax5b, [-1.15 * a3Max, 1.15 * a3Max]);
+end
 
 % Panel (c): Closed-loop attitude tracking error e_y(t) (piecewise across t=300+)
 ax5c = nexttile(tl5, 3); hold(ax5c, 'on'); grid(ax5c, 'on'); box(ax5c, 'on');
