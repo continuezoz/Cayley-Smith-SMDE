@@ -76,7 +76,10 @@ else
     if isempty(eigA)
         if shiftSpectra == "arnoldi" && l > arnoldiSteps + 2
             eigA = arnoldiRitz(A, arnoldiSteps);
-            if any(real(eigA) >= 0), eigA = eig(A); end
+            scaleA = max([1; abs(eigA)]);
+            if isempty(eigA) || any(real(eigA) >= -100 * eps("double") * scaleA)
+                eigA = eig(A);
+            end
         else
             eigA = eig(A);
         end
@@ -84,7 +87,10 @@ else
     if isempty(eigB)
         if shiftSpectra == "arnoldi" && m > arnoldiSteps + 2
             eigB = arnoldiRitz(B, arnoldiSteps);
-            if any(real(eigB) >= 0), eigB = eig(B); end
+            scaleB = max([1; abs(eigB)]);
+            if isempty(eigB) || any(real(eigB) >= -100 * eps("double") * scaleB)
+                eigB = eig(B);
+            end
         else
             eigB = eig(B);
         end

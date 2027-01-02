@@ -119,7 +119,7 @@ generate_r3_unified_figures();
 
 ### `src/baselines/`
 - `solveSylvesterExpm.m` — Bartels--Stewart (`sylvester`) + `expm` baseline (Bouhamidi et al., 2024).
-- `solveAdiExpm.m` — Dense multi-shift ADI (Simoncini, 2016 formulation with Penzl-style shifts) + `expm`.
+- `solveAdiExpm.m` — Dense multi-shift ADI with exact Wachspress shifts for negative-real spectra (Wachspress, 2013), conjugate-closed Penzl greedy shifts for complex spectra (Penzl, 2000, Algorithm 5.1), and per-sweep residual checks + `expm`.
 - `solveMatrixBDF2.m` — Matrix-form BDF2 with precomputed real Schur decompositions ($O(l^2+m^2+lm)$ storage).
 - `solveMatrixROS2.m` — Matrix-form L-stable 2-stage Rosenbrock (ROS2, Verwer et al., 1999; $\gamma = 1-1/\sqrt{2}$) with precomputed real Schur decompositions ($O(l^2+m^2+lm)$ storage).
 - `solveEGAExpGlobal.m` — Extended global Arnoldi exponential method (Sadek et al., 2020) with optional `maxWallTime` timeout guard.
@@ -133,6 +133,6 @@ generate_r3_unified_figures();
 ## Baseline Solver Settings Summary
 - **Unified Algorithm 1 (`term`/`block`/`doubling`):** Single LU factorization per coefficient matrix; exact $O((l+m)\log(l+m))$ joint shift optimizer; exact $\phi(q)$ bound ($M_D=1$ default); scale-invariant target $\tau_{\mathrm{rel}}$; `residualContinue` enabled by default for `'doubling'` (`false` for `'term'`/`'block'`, `maxContinueSteps=8`; pass `'residualContinue', false` to disable for ablation).
 - **Bartels--Stewart:** MATLAB `sylvester(A, B, -C)` followed by `expm(A*dt)` / `expm(B*dt)` propagation.
-- **Multi-shift ADI:** Dense Simoncini (2016) formulation with Penzl-style cyclic shifts (`numShifts=8`, `12` on N1 audit).
+- **Multi-shift ADI:** Dense multi-shift ADI (`numShifts=8`, `12` on N1 audit) using exact Wachspress shifts for negative-real spectra, conjugate-closed Penzl greedy shifts for complex spectra, and per-sweep residual checks (`checkEvery=nS`).
 - **Matrix-form BDF2 / ROS2:** Real Schur forms precomputed once (`schur(A,'real')`, `schur(B,'real')`), solving shifted Sylvester steps in Schur coordinates so principal storage is $O(l^2+m^2+lm)$.
 - **EGA-exp / EBA-exp:** Two reorthogonalization passes, differential-residual stopping tolerance `1e-8`, max steps `30` (EGA-exp) / `70` (EBA-exp), quadrature tolerances `1e-10/1e-12`, SVD relative truncation `1e-12` (EBA-exp).

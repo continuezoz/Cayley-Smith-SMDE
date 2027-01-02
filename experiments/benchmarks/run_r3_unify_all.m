@@ -133,7 +133,7 @@ for camp = 1:2
                 nReps = 3;
             end
             if l == 640 && strcmp(mn, 'ega_exp')
-                % Single probe with 300-s wall cap
+                % Single probe with 60-s wall cap
                 nWarm = 0; nReps = 1;
             end
             status = "OK";
@@ -535,7 +535,12 @@ for di = 1:size(u5Defs, 1)
 
         oBase = optsU5; oDbl = optsU5D;
         if l < 1200
-            nWarm = 3; nReps = 7;
+            if strcmp(tag, 'N1')
+                nWarm = 3;
+            else
+                nWarm = 1;
+            end
+            nReps = 7;
         else
             nWarm = 1; nReps = 3;
         end
@@ -607,7 +612,11 @@ for tagCell = {'N2', 'NN2'}
     l = size(A, 1); m = size(B, 1);
     t = linspace(0, 1, 11);
     p = struct('A',A,'B',B,'C',C,'X0',zeros(l,m),'t',t,'seriesTolerance',1e-12);
-    [Xref, ~] = solveSylvesterExpm(p);
+    if strcmp(tag, 'N2')
+        Xref = makeSymEigRef(p);
+    else
+        [Xref, ~] = solveSylvesterExpm(p);
+    end
     [Xbdf, ~, tBdf] = runRepeatedSolver(@() solveMatrixBDF2(p, 1), 3, 7); renBdf = computeRENHist(Xbdf, Xref);
     [Xros, ~, tRos] = runRepeatedSolver(@() solveMatrixROS2(p, 1), 3, 7); renRos = computeRENHist(Xros, Xref);
     [t45, r45, ~, n45] = runRepeatedOde(p, 'ode45', 1e-11, 1e-12, 30, Xref);

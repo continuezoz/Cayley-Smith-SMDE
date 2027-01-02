@@ -211,6 +211,7 @@ for si = 1:size(sizes, 1)
     E = [sin(r), cos(sqrt(2)*r)] / sqrt(l);
     F = [cos(c/2), sin(sqrt(3)*c)] / sqrt(m);
     prob.ebaExpFactors = struct('E', E, 'F', F);
+    prob.ebaExpOptions = struct('materializeOutput', true);
     prob.baCsmFactors = struct('E', E, 'F', F);
     prob.forcingRank = 2;
 

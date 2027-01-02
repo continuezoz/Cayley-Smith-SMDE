@@ -161,7 +161,7 @@ for t = 1:nCheck
     end
 end
 % Handle case where rounding slightly shifted active branch around a kink
-if nCheck < numel(ord) && phiSorted(nCheck) == phiSorted(1)
+if nCheck < numel(ord) && phiSorted(nCheck) <= phiSorted(1) * (1 + 1e-13) + 1e-15
     % Check all exact-minimum ties
     ties = find(phiCand <= phiSorted(1) * (1 + 1e-13) + 1e-15);
     for t = 1:numel(ties)

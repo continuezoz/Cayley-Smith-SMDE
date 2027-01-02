@@ -1,10 +1,14 @@
 function [trajectory, meta, Xstar] = solveAdiExpm(problem, opts)
-%SOLVEADIEXPM Multi-shift ADI (Simoncini 2016) for AX + XB + C = 0 + expm.
+%SOLVEADIEXPM Multi-shift ADI for AX + XB + C = 0 + expm propagation.
 %   Uses shifts mu_k in the open right half-plane (Re(mu_k) > 0):
 %     (A - mu_k I) X_{k-1/2} = -C - X_{k-1}(B + mu_k I)
 %     X_k (B - conj(mu_k) I) = -C - (A + conj(mu_k) I) X_{k-1/2}
-%   When mu_k = q > 0 is constant and real, one step reduces identically
-%   to the Cayley-Stein fixed-point update X_k = Ahat*X_{k-1}*Bhat + Chat.
+%   For negative-real spectra, selects exact Wachspress minimax shifts on
+%   the joint real spectral interval via descending Landen/AGM recurrence
+%   (Wachspress, 2013). For complex Hurwitz spectra, selects strictly
+%   conjugate-closed Penzl greedy shifts (Penzl, 2000, Algorithm 5.1).
+%   Evaluates the stationary residual once per full conjugate-closed sweep
+%   by default (Penzl, 2000, Section 6).
 
 if nargin < 2, opts = struct(); end
 maxIter = getOpt(opts, 'maxIter', 200);
@@ -37,29 +41,57 @@ for s = 1:nS
 end
 tFactor = toc(t0);
 
+% Identify conjugate-pair boundaries so residual checks never split a pair.
+pairClosed = true(nS, 1);
+sIdx = 1;
+while sIdx <= nS
+    if abs(imag(muShifts(sIdx))) > 0 && sIdx < nS && ...
+            abs(muShifts(sIdx + 1) - conj(muShifts(sIdx))) <= 1e-12 * max(1, abs(muShifts(sIdx)))
+        pairClosed(sIdx) = false;
+        pairClosed(sIdx + 1) = true;
+        sIdx = sIdx + 2;
+    else
+        pairClosed(sIdx) = true;
+        sIdx = sIdx + 1;
+    end
+end
+checkEvery = max(1, round(getOpt(opts, 'checkEvery', nS)));
+isRealProblem = isreal(A) && isreal(B) && isreal(C);
+
 t0 = tic;
 X = zeros(l, m, "like", C);
-normC = max(norm(C, 'fro'), eps);
+normC = norm(C, 'fro');
+if normC == 0
+    normC = 1;
+end
 statRes = norm(C, 'fro') / normC;
 iter = 0;
 targetRes = max(tol, 100 * eps);
+pendingCheck = false;
 while iter < maxIter && statRes > targetRes
     iter = iter + 1;
     s = mod(iter - 1, nS) + 1;
     mu = muShifts(s);
     Xhalf = LU_L{s} \ (-C - X * (B + mu * Im));
     X = (-C - (A + conj(mu) * Il) * Xhalf) / LU_R{s};
-    if isreal(A) && isreal(B) && isreal(C) && ~isreal(X)
-        % Keep real part after each complex shift step? Better: only check
-        % residual on complex iterate and take real() at end if conjugate pairs used.
-        res = A * X + X * B + C;
-    else
-        res = A * X + X * B + C;
+
+    if mod(iter, checkEvery) == 0 || iter == maxIter
+        pendingCheck = true;
     end
-    statRes = norm(res, 'fro') / normC;
+    if pendingCheck && (pairClosed(s) || iter == maxIter)
+        if isRealProblem && ~isreal(X)
+            Xchk = real(X);
+        else
+            Xchk = X;
+        end
+        statRes = norm(A * Xchk + Xchk * B + C, 'fro') / normC;
+        pendingCheck = false;
+    end
 end
-if isreal(A) && isreal(B) && isreal(C) && ~isreal(X)
+if isRealProblem && ~isreal(X)
     X = real(X);
+end
+if pendingCheck || iter == 0
     statRes = norm(A * X + X * B + C, 'fro') / normC;
 end
 Xstar = X;
@@ -89,6 +121,7 @@ tTotal = toc(tStart);
 meta = struct( ...
     "mode", "adi+expm", ...
     "iterations", iter, "numShifts", nS, ...
+    "shifts", muShifts, ...
     "stationaryResidual", statRes, ...
     "converged", statRes <= max(10 * tol, 100 * eps), ...
     "t_eig", tEig, "t_shift", tShift, "t_factor", tFactor, ...
@@ -96,75 +129,198 @@ meta = struct( ...
 end
 
 function mu = selectAdiShifts(eigA, eigB, K)
-% Penzl-style heuristic greedy minimax shifts mu_k with Re(mu_k) > 0,
-% minimizing |(z + conj(mu))/(z - mu)| * |(w + mu)/(w - conj(mu))|
-% jointly over eig(A) and eig(B).
 ea = eigA(:); eb = eigB(:);
 allZ = [ea; eb];
-isAllReal = all(abs(imag(allZ)) <= 1e-12 * max(abs(allZ)));
+maxAbs = max([1; abs(allZ)]);
+isAllReal = all(abs(imag(allZ)) <= 1e-12 * maxAbs);
 
 if isAllReal
-    % For negative real spectra, use geometric log-spaced positive shifts
-    rMin = min(-real(allZ));
-    rMax = max(-real(allZ));
-    if rMax <= rMin * (1 + 1e-12)
-        mu = rMin;
+    % Exact Wachspress minimax shifts on joint positive real interval [a, b].
+    a = min(-real(allZ));
+    b = max(-real(allZ));
+    a = max(a, eps("double"));
+    if b <= a * (1 + 1e-12)
+        mu = a;
     else
-        K = min(K, numel(allZ));
-        % Wachspress/Penzl-like greedy selection on positive real candidates
-        cand = logspace(log10(rMin), log10(rMax), max(200, 20 * K)).';
-        mu = zeros(K, 1);
-        mu(1) = sqrt(rMin * rMax);
-        rA = abs((ea + mu(1)) ./ (ea - mu(1)));
-        rB = abs((eb + mu(1)) ./ (eb - mu(1)));
-        for k = 2:K
-            % Pick shift matching worst-attenuated eigenvalue magnitude
-            [~, iA] = max(rA);
-            [~, iB] = max(rB);
-            if rA(iA) >= rB(iB)
-                target = -real(ea(iA));
-            else
-                target = -real(eb(iB));
-            end
-            % Pick closest unused candidate or exact target
-            mu(k) = max(rMin, min(rMax, target));
-            % Refine by picking candidate minimizing joint max
-            bestVal = Inf; bestC = mu(k);
-            for ci = 1:20:numel(cand)
-                c = cand(ci);
-                v = max(rA .* abs((ea + c) ./ (ea - c))) * max(rB .* abs((eb + c) ./ (eb - c)));
-                if v < bestVal
-                    bestVal = v; bestC = c;
-                end
-            end
-            mu(k) = bestC;
-            rA = rA .* abs((ea + mu(k)) ./ (ea - mu(k)));
-            rB = rB .* abs((eb + mu(k)) ./ (eb - mu(k)));
-        end
+        K = max(1, min(K, numel(allZ)));
+        mu = wachspressRealShifts(a, b, K);
     end
 else
-    % Complex Hurwitz spectra: greedy Penzl selection from -eig(A) union -eig(B)
+    % Conjugate-closed Penzl greedy shifts (Penzl, 2000, Algorithm 5.1)
+    % minimizing joint contraction over eig(A) and eig(B).
     cand = -allZ;
     cand = cand(real(cand) > 0);
-    K = min(K, numel(cand));
-    mu = zeros(K, 1);
-    % Start with optimal single positive real shift
-    rMin = min(abs(allZ)); rMax = max(abs(allZ));
-    mu(1) = sqrt(rMin * rMax);
-    rA = abs((ea + conj(mu(1))) ./ (ea - mu(1)));
-    rB = abs((eb + mu(1)) ./ (eb - conj(mu(1))));
-    for k = 2:K
-        [~, iA] = max(rA);
-        [~, iB] = max(rB);
-        if rA(iA) >= rB(iB)
-            mu(k) = -conj(ea(iA));
-        else
-            mu(k) = -eb(iB);
+    if isempty(cand)
+        rMin = max(min(abs(allZ)), eps("double"));
+        rMax = max(abs(allZ));
+        mu = sqrt(rMin * rMax);
+        return;
+    end
+    % Clean near-real values to exact reals and deduplicate preserving pairs.
+    scaleC = max([1; abs(cand)]);
+    nearReal = abs(imag(cand)) <= 1e-12 * scaleC;
+    cand(nearReal) = real(cand(nearReal));
+    realCand = unique(real(cand(nearReal)));
+    posImag = cand(imag(cand) > 0);
+    if ~isempty(posImag)
+        posImag = deduplicateComplex(posImag, 1e-12 * scaleC);
+    end
+    % Cap candidate pool size while retaining spectral extremes.
+    maxPairs = 100;
+    if numel(posImag) > maxPairs
+        posImag = selectDiverseComplex(posImag, maxPairs);
+    end
+    if numel(realCand) > 60
+        idxR = unique(round(linspace(1, numel(realCand), 60)));
+        realCand = realCand(idxR);
+    end
+
+    K = max(1, min(K, numel(realCand) + 2 * numel(posImag)));
+    mu = zeros(0, 1);
+    rA = ones(size(ea));
+    rB = ones(size(eb));
+
+    % Add exact positive-real geometric-mean candidate to real pool if helpful.
+    rMin = max(min(abs(allZ)), eps("double"));
+    rMax = max(abs(allZ));
+    realPool = unique([realCand(:); sqrt(rMin * rMax)]);
+
+    while numel(mu) < K
+        remSlots = K - numel(mu);
+        bestScore = Inf;
+        bestStep = [];
+        bestIsPair = false;
+
+        % Evaluate single real shifts (1 slot).
+        for ci = 1:numel(realPool)
+            c = realPool(ci);
+            fA = max(rA .* abs((ea + c) ./ (ea - c)));
+            fB = max(rB .* abs((eb + c) ./ (eb - c)));
+            sc = fA * fB;
+            if sc < bestScore
+                bestScore = sc;
+                bestStep = c;
+                bestIsPair = false;
+            end
         end
-        rA = rA .* abs((ea + conj(mu(k))) ./ (ea - mu(k)));
-        rB = rB .* abs((eb + mu(k)) ./ (eb - conj(mu(k))));
+
+        % Evaluate conjugate pairs (2 consecutive slots), compared per shift.
+        if remSlots >= 2 && ~isempty(posImag)
+            for ci = 1:numel(posImag)
+                c = posImag(ci);
+                cc = conj(c);
+                pA = abs((ea + cc) ./ (ea - c)) .* abs((ea + c) ./ (ea - cc));
+                pB = abs((eb + c) ./ (eb - cc)) .* abs((eb + cc) ./ (eb - c));
+                sc = sqrt(max(rA .* pA) * max(rB .* pB));
+                if sc < bestScore
+                    bestScore = sc;
+                    bestStep = [c; cc];
+                    bestIsPair = true;
+                end
+            end
+        end
+
+        if isempty(bestStep)
+            break;
+        end
+        mu = [mu; bestStep]; %#ok<AGROW>
+        if bestIsPair
+            c = bestStep(1); cc = bestStep(2);
+            rA = rA .* abs((ea + cc) ./ (ea - c)) .* abs((ea + c) ./ (ea - cc));
+            rB = rB .* abs((eb + c) ./ (eb - cc)) .* abs((eb + cc) ./ (eb - c));
+        else
+            c = bestStep(1);
+            rA = rA .* abs((ea + c) ./ (ea - c));
+            rB = rB .* abs((eb + c) ./ (eb - c));
+        end
+        % Normalize weights to prevent underflow during long greedy loops.
+        mA = max(rA); if mA > 0 && isfinite(mA), rA = rA / mA; end
+        mB = max(rB); if mB > 0 && isfinite(mB), rB = rB / mB; end
     end
 end
+end
+
+function mu = wachspressRealShifts(a, b, K)
+% Exact Wachspress shifts mu_j = b * dn((2j-1)/(2K) * K(k), k), k' = a/b,
+% computed via pure-MATLAB descending Landen/AGM recurrence and symmetry
+% mu(K+1-j) = (a*b)/mu(j) for full double precision even when a/b << 1.
+if K == 1
+    mu = sqrt(a * b);
+    return;
+end
+kp = a / b;
+aVec = zeros(40, 1);
+cVec = zeros(40, 1);
+aCur = 1.0;
+bCur = kp;
+nSteps = 0;
+while nSteps < 40
+    nSteps = nSteps + 1;
+    cNext = 0.5 * (aCur - bCur);
+    aNext = 0.5 * (aCur + bCur);
+    bNext = sqrt(aCur * bCur);
+    aVec(nSteps) = aNext;
+    cVec(nSteps) = cNext;
+    aCur = aNext;
+    bCur = bNext;
+    if abs(cNext) <= eps("double") * aNext
+        break;
+    end
+end
+
+mu = zeros(K, 1);
+nHalf = floor(K / 2);
+for j = 1:nHalf
+    % u_j = ((2j-1)/(2K)) * K(k), with K(k) = pi / (2 * a_N)
+    phi = (2^(nSteps - 1)) * pi * (2 * j - 1) / (2 * K);
+    phi1 = phi;
+    for s = nSteps:-1:1
+        if s == 1
+            phi1 = phi;
+        end
+        arg = (cVec(s) / aVec(s)) * sin(phi);
+        arg = max(-1.0, min(1.0, arg));
+        phi = 0.5 * (phi + asin(arg));
+    end
+    dnVal = cos(phi) / cos(phi1 - phi);
+    mu(j) = b * dnVal;
+    mu(K + 1 - j) = (a * b) / mu(j);
+end
+if mod(K, 2) == 1
+    mu((K + 1) / 2) = sqrt(a * b);
+end
+end
+
+function out = deduplicateComplex(z, tol)
+z = z(:);
+if numel(z) <= 1, out = z; return; end
+% Sort by rounded real then imag to remove exact/near duplicates quickly.
+zRound = round(real(z) / tol) + 1i * round(imag(z) / tol);
+[~, ia] = unique(zRound, 'stable');
+out = z(ia);
+end
+
+function out = selectDiverseComplex(z, maxN)
+% Retain extremal real/imag/magnitude points plus angle-sorted spread.
+z = z(:);
+[~, i1] = min(real(z));
+[~, i2] = max(real(z));
+[~, i3] = min(imag(z));
+[~, i4] = max(imag(z));
+[~, i5] = min(abs(z));
+[~, i6] = max(abs(z));
+keep = unique([i1; i2; i3; i4; i5; i6]);
+ang = angle(z);
+[~, ord] = sort(ang);
+nAdd = max(0, maxN - numel(keep));
+if nAdd > 0
+    pick = ord(unique(round(linspace(1, numel(ord), nAdd))));
+    keep = unique([keep; pick]);
+end
+if numel(keep) > maxN
+    keep = keep(1:maxN);
+end
+out = z(keep);
 end
 
 function val = getOpt(s, field, defaultVal)

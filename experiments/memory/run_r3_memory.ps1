@@ -58,7 +58,7 @@ foreach ($cfg in $configs) {
             'block'     { $cmd += "solveUnifiedCayleySMDE(p,'block',struct('useFastShift',true,'useExactRho',true,'tolMode','relative','earlyStop',true));" }
             'doubling'  { $cmd += "solveUnifiedCayleySMDE(p,'doubling',struct('useFastShift',true,'useExactRho',true,'tolMode','relative','earlyStop',true,'residualContinue',true));" }
             'sylvester' { $cmd += "solveSylvesterExpm(p);" }
-            'adi'       { $cmd += "solveAdiExpm(p,struct('numShifts',8,'maxIter',80));" }
+            'adi'       { $cmd += "solveAdiExpm(p,struct('numShifts',8,'maxIter',120));" }
             'bdf2'      { $cmd += "solveMatrixBDF2(p,1);" }
             'ros2'      { $cmd += "solveMatrixROS2(p,1);" }
         }
