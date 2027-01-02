@@ -62,7 +62,7 @@ fprintf('\n=== Exp 3: Nonnormality, Complex q*, & Rounding Sensitivity ===\n');
 results.exp3 = runNonnormalAndRounding();
 
 % =========================================================================
-% Exp 4: Section 5.5 10x48 minij/BCSSTK01 Reference Floor Audit
+% Exp 4: Section 5.7 10x48 minij/BCSSTK01 Reference Floor Audit
 % =========================================================================
 fprintf('\n=== Exp 4: 10x48 minij/BCSSTK01 Reference Floor Audit ===\n');
 results.exp4 = runBenchmarkAudit(root);
@@ -455,6 +455,7 @@ for kind = 1:2
     kQA = zeros(size(ratios));
     rfdOff = zeros(size(ratios)); resOff = zeros(size(ratios));
     rfdCont = zeros(size(ratios)); resCont = zeros(size(ratios));
+    rOff = zeros(size(ratios)); rCont = zeros(size(ratios));
     phiArr = zeros(size(ratios)); nArr = zeros(size(ratios));
     for k = 1:numel(ratios)
         qk = qStar * ratios(k);
@@ -471,17 +472,21 @@ for kind = 1:2
             resOff(k) = infoOff.stationaryResidual;
             rfdCont(k) = computeRFD(XCont, Xref);
             resCont(k) = infoCont.stationaryResidual;
+            rOff(k) = infoOff.doublingSteps;
+            rCont(k) = infoCont.doublingSteps;
             phiArr(k) = infoOff.phi;
             nArr(k) = infoOff.truncationOrder;
         catch
             kQA(k) = NaN; rfdOff(k) = NaN; resOff(k) = NaN;
-            rfdCont(k) = NaN; resCont(k) = NaN; phiArr(k) = NaN; nArr(k) = NaN;
+            rfdCont(k) = NaN; resCont(k) = NaN; rOff(k) = NaN; rCont(k) = NaN;
+            phiArr(k) = NaN; nArr(k) = NaN;
         end
     end
     out.(tag) = struct('ratios', ratios, 'qStar', qStar, 'kQA', kQA, ...
         'rfd', rfdCont, 'res', resCont, ...
         'rfd_off', rfdOff, 'res_off', resOff, ...
         'rfd_cont', rfdCont, 'res_cont', resCont, ...
+        'rOff', rOff, 'rCont', rCont, ...
         'phi', phiArr, 'n', nArr);
     fprintf('[%s] q*=%.4f | off=[%.2e, %.2e] | cont=[%.2e, %.2e] | kQA=[%.2e, %.2e]\n', ...
         tag, qStar, min(resOff), max(resOff), min(resCont), max(resCont), min(kQA), max(kQA));
@@ -506,7 +511,7 @@ fprintf('Complex large-imag: q*=%.4f (phi=%.6f) | q_real=%.4f (phi=%.6f) | q_mag
 out.complexShiftDemo = struct('qOpt', qOpt, 'phiOpt', phiOpt, 'qRealHeur', qRealHeur, 'phiRealHeur', phiRealHeur, ...
     'qMagA', qMagA, 'phiMagA', phiMagA, 'qMagB', qMagB, 'phiMagB', phiMagB);
 
-% 3d. Shift optimizer scaling: brute-force Prop 3.1 vs fast O((l+m)log(l+m))
+% 3d. Shift optimizer scaling: brute-force Prop 3.2 vs fast O((l+m)log(l+m))
 rng(1907, 'twister');
 sDims = [20, 40, 80, 160, 320, 640];
 tBrute = NaN(size(sDims)); tFast = zeros(size(sDims)); diffPhi = zeros(size(sDims));
@@ -643,6 +648,7 @@ pR1 = struct('A', As, 'B', Bs1, 'C', M{2}, 'X0', PiStat{1}, 't', t1, 'seriesTole
 pR1orig = struct('A', Aeta, 'B', -S{2}, 'C', M{2}, 'X0', PiStat{1}, 't', t1, 'seriesTolerance', 1e-12);
 optsOld = struct('useExactRho', false, 'origA', Aeta, 'origB', -S{2}, 'origC', M{2}, 'earlyStop', false, 'tolMode', 'relative');
 optsNew = struct('useExactRho', true, 'origA', Aeta, 'origB', -S{2}, 'origC', M{2}, 'earlyStop', true, 'tolMode', 'relative');
+opts2 = struct('useExactRho', true, 'origA', Aeta, 'origB', -S{3}, 'origC', M{3}, 'earlyStop', true, 'tolMode', 'relative');
 
 [Pi1_ref, mSyl1] = solveSylvesterExpm(pR1orig);
 [~, mOld1] = solveUnifiedCayleySMDE(pR1, 'block', optsOld);
@@ -658,7 +664,7 @@ end
 % Solve Regime 2 (300 <= t <= 600) starting from terminal Pi1_D(:,:,end)
 Bs2 = -S{3} + s * eye(2);
 pR2 = struct('A', As, 'B', Bs2, 'C', M{3}, 'X0', Pi1_D(:,:,end), 't', t2 - 300, 'seriesTolerance', 1e-12);
-[Pi2_D, mD2] = solveUnifiedCayleySMDE(pR2, 'doubling', optsNew);
+[Pi2_D, mD2] = solveUnifiedCayleySMDE(pR2, 'doubling', opts2);
 pR2orig = struct('A', Aeta, 'B', -S{3}, 'C', M{3}, 'X0', Pi1_ref(:,:,end), 't', t2 - 300, 'seriesTolerance', 1e-12);
 [Pi2_ref, ~] = solveSylvesterExpm(pR2orig);
 

@@ -1,5 +1,5 @@
 function verify_and_pilot()
-% Verify O((l+m)log(l+m)) shift optimizer against brute-force Prop 3.1,
+% Verify O((l+m)log(l+m)) shift optimizer against brute-force Prop 3.2,
 % verify all solvers against exact reference, and run pilot scaling benchmark.
 
 root = fileparts(fileparts(fileparts(mfilename('fullpath'))));

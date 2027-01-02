@@ -140,7 +140,7 @@ fprintf('\n=== Exp C2: Non-Symmetric Real Hurwitz Scaling (7 repeats, MEDIAN sta
 nsSizes = [100,80; 200,160; 400,320; 640,512; 800,640; 1000,800];
 res.expC_nonsym = runScalingClean(nsSizes, 'nonsym_real', 1e-10, 7);
 
-fprintf('\n=== Exp C3: Arnoldi 20-step Ritz Shift (Remark 3.5) vs Sylvester+expm ===\n');
+fprintf('\n=== Exp C3: Arnoldi 20-step Ritz Shift (Remark 3.3) vs Sylvester+expm ===\n');
 arnSizes = [400,320; 640,512; 800,640; 1000,800];
 arnOut = cell(size(arnSizes,1),1);
 oArn = struct('tolMode','relative','useFastShift',true,'useExactRho',true,'shiftSpectra','arnoldi','arnoldiSteps',20,'earlyStop',true,'residualContinue',true);

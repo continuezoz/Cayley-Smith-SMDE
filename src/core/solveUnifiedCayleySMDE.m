@@ -102,7 +102,7 @@ else
         [q, phi, diagInfo] = optimalJointCayleyShiftFast(A, B, eigA, eigB);
         candCount = diagInfo.candidateCount;
     else
-        [q, phi, diagInfo] = optimalJointCayleyShift(A, B);
+        [q, phi, diagInfo] = optimalJointCayleyShift(A, B, eigA, eigB);
         candCount = diagInfo.candidateCount;
     end
     tShift = toc(t0);
@@ -186,7 +186,8 @@ remainder = 0;
 doublingSteps = 0;
 continueSteps = 0;
 matMultCount = 0;
-residualTolerance = max(10 * tol, 100 * eps);
+epsA = eps(class(A));
+residualTolerance = max(10 * tol, 100 * epsA);
 normOrigC = norm(origC, 'fro');
 if normOrigC == 0
     normOrigC = 1;
@@ -279,11 +280,11 @@ else
                     matMultCount = matMultCount + 2;
                     stopped = false;
                     if earlyStop
-                        tailScale = max(1 - beta^(2^r), eps("double"));
+                        tailScale = max(1 - beta^(2^(r - 1)), epsA);
                         updNorm = norm(upd, 'fro');
                         xNorm = norm(X, 'fro');
                         % Tail-bounded relative stopping check (no unscaled max(1,...) floor)
-                        if updNorm <= min(0.1 * tau * tailScale, 50 * eps("double") * xNorm)
+                        if updNorm <= min(0.1 * tau * tailScale / similarityBound, 50 * epsA * xNorm)
                             % Verify actual stationary residual before accepting early stop
                             resChk = norm(origA * X + X * origB + origC, 'fro') / normOrigC;
                             if resChk <= residualTolerance
@@ -332,9 +333,11 @@ else
                         if bestRes <= residualTolerance
                             break;
                         end
-                        Ak = Ak * Ak;
-                        Bk = Bk * Bk;
-                        matMultCount = matMultCount + 2;
+                        if continueSteps < maxContinueSteps
+                            Ak = Ak * Ak;
+                            Bk = Bk * Bk;
+                            matMultCount = matMultCount + 2;
+                        end
                     end
                     X = bestX;
                 end

@@ -1,4 +1,4 @@
-function [qStar, phiStar, diagnostics] = optimalJointCayleyShift(A, B)
+function [qStar, phiStar, diagnostics] = optimalJointCayleyShift(A, B, eigA, eigB)
 %OPTIMALJOINTCAYLEYSHIFT Global spectral choice of a shared Cayley shift.
 %   [QSTAR, PHISTAR, DIAGNOSTICS] = OPTIMALJOINTCAYLEYSHIFT(A,B) computes
 %   a global minimizer of
@@ -17,8 +17,16 @@ validateattributes(A, {'double', 'single'}, {'2d', 'square', 'finite'}, ...
 validateattributes(B, {'double', 'single'}, {'2d', 'square', 'finite'}, ...
     mfilename, "B", 2);
 
-lambdaA = eig(A);
-lambdaB = eig(B);
+if nargin < 3 || isempty(eigA)
+    lambdaA = eig(A);
+else
+    lambdaA = eigA(:);
+end
+if nargin < 4 || isempty(eigB)
+    lambdaB = eig(B);
+else
+    lambdaB = eigB(:);
+end
 spectralScale = max([abs(lambdaA(:)); abs(lambdaB(:))]);
 if isempty(spectralScale) || ~isfinite(spectralScale) || spectralScale == 0
     error("optimalJointCayleyShift:UnstableInput", ...
@@ -29,8 +37,15 @@ end
 % away from avoidable overflow/underflow. Retain physical eigenvalues below.
 normalizedA = double(lambdaA) / double(spectralScale);
 normalizedB = double(lambdaB) / double(spectralScale);
-hurwitzTol = 100 * eps(class(A));
-if any(real(normalizedA) >= -hurwitzTol) || any(real(normalizedB) >= -hurwitzTol)
+% Per-matrix Hurwitz check (avoids false rejection when ||B|| >> ||A||)
+scaleA = max(abs(lambdaA));
+scaleB = max(abs(lambdaB));
+if scaleA == 0 || scaleB == 0 || ~isfinite(scaleA) || ~isfinite(scaleB)
+    error("optimalJointCayleyShift:UnstableInput", ...
+        "A and B must have finite nonzero Hurwitz spectra.");
+end
+hurwitzTol = 100 * eps("double");
+if any(real(lambdaA) >= -hurwitzTol * scaleA) || any(real(lambdaB) >= -hurwitzTol * scaleB)
     error("optimalJointCayleyShift:UnstableInput", ...
         "A and B must be Hurwitz for the global candidate theorem.");
 end

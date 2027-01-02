@@ -69,6 +69,7 @@ foreach ($camp in @('primary', 'reproduction')) {
             $logOut = [System.IO.Path]::GetTempFileName()
             $logErr = [System.IO.Path]::GetTempFileName()
             $proc = Start-Process -FilePath $matlab -ArgumentList "-batch `"$cmd`"" -PassThru -NoNewWindow -RedirectStandardOutput $logOut -RedirectStandardError $logErr
+            $null = $proc.Handle
 
             $baseline = 0.0
             $peak = 0.0

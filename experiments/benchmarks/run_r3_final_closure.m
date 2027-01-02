@@ -7,7 +7,7 @@ function out = run_r3_final_closure()
 %   3. Part B (5-regime 1000x800 switched system): doubling (cached Arnoldi
 %      Ritz + expmA) vs black-box sylvester (cached expmA) vs custom
 %      cached-Schur Bartels-Stewart (cached schur(A) + expmA).
-%   Saves results strictly to data/r3_final_closure.mat (does not overwrite
+%   Saves results strictly to data/results/r3_final_closure.mat (does not overwrite
 %   r3_results.mat or r3_consensus.mat).
 
 root = fileparts(fileparts(fileparts(mfilename('fullpath'))));

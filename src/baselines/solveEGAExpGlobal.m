@@ -8,14 +8,41 @@ if any(X0(:) ~= 0)
 end
 
 basisTimer = tic;
-left = buildEGABasis(A, E, options.maxSteps, options.breakdownTolerance);
-right = buildEGABasis(B.', F, options.maxSteps, options.breakdownTolerance);
+sLeft = size(E, 2);
+sRight = size(F, 2);
+dA = decomposition(A, "lu");
+dBt = decomposition(B.', "lu");
+[leftFirst, leftOmega] = initEGABasis(A, dA, E, options.breakdownTolerance);
+[rightFirst, rightOmega] = initEGABasis(B.', dBt, F, options.breakdownTolerance);
 basisSeconds = toc(basisTimer);
 
-stepCount = min(numel(left.blocks), numel(right.blocks));
-if stepCount < 1
+if isempty(leftFirst) || isempty(rightFirst)
     error("revision:EGAExpBreakdown", "No paired EGA blocks were generated.");
 end
+
+maxSteps = options.maxSteps;
+leftBlocks = cell(1, maxSteps);
+rightBlocks = cell(1, maxSteps);
+leftBlocks{1} = leftFirst;
+rightBlocks{1} = rightFirst;
+leftInitCoeff = leftOmega(:, 1);
+rightInitCoeff = rightOmega(:, 1);
+
+% Preallocate basis and operator-product storage for incremental growth.
+l = size(A, 1);
+m = size(B, 1);
+V = zeros(l, 2 * maxSteps * sLeft, "like", leftFirst);
+W = zeros(m, 2 * maxSteps * sRight, "like", rightFirst);
+AV = zeros(l, 2 * maxSteps * sLeft, "like", leftFirst);
+BtW = zeros(m, 2 * maxSteps * sRight, "like", rightFirst);
+wLeft = 2 * sLeft;
+wRight = 2 * sRight;
+basisTimer = tic;
+V(:, 1:wLeft) = leftFirst;
+W(:, 1:wRight) = rightFirst;
+AV(:, 1:wLeft) = A * leftFirst;
+BtW(:, 1:wRight) = B.' * rightFirst;
+basisSeconds = basisSeconds + toc(basisTimer);
 
 lastTrajectory = [];
 lastResidual = Inf;
@@ -23,19 +50,47 @@ lastTA = [];
 lastTBt = [];
 lastY = [];
 lastStep = 0;
-residualHistory = nan(1, stepCount);
-for step = 1:stepCount
-    V = concatenateBlocks(left.blocks(1:step));
-    W = concatenateBlocks(right.blocks(1:step));
+residualHistory = nan(1, maxSteps);
+for step = 1:maxSteps
+    if step > 1
+        basisTimer = tic;
+        nextLeft = extendEGABasis(A, dA, leftBlocks, step - 1, sLeft, options.breakdownTolerance);
+        if isempty(nextLeft)
+            basisSeconds = basisSeconds + toc(basisTimer);
+            break
+        end
+        nextRight = extendEGABasis(B.', dBt, rightBlocks, step - 1, sRight, options.breakdownTolerance);
+        if isempty(nextRight)
+            basisSeconds = basisSeconds + toc(basisTimer);
+            break
+        end
+        leftBlocks{step} = nextLeft;
+        rightBlocks{step} = nextRight;
+        cL = (step - 1) * wLeft + (1:wLeft);
+        cR = (step - 1) * wRight + (1:wRight);
+        V(:, cL) = nextLeft;
+        W(:, cR) = nextRight;
+        AV(:, cL) = A * nextLeft;
+        BtW(:, cR) = B.' * nextRight;
+        basisSeconds = basisSeconds + toc(basisTimer);
+    end
+
+    colL = 1:(step * wLeft);
+    colR = 1:(step * wRight);
+    Vcur = V(:, colL);
+    Wcur = W(:, colR);
     blockCount = 2 * step;
-    TA = projectedOperator(A, V, size(E, 2), blockCount);
-    TBt = projectedOperator(B.', W, size(F, 2), blockCount);
-    e = [left.initialCoefficient; zeros(blockCount - 2, 1)];
-    f = [right.initialCoefficient; zeros(blockCount - 2, 1)];
+    TA = globalInner(Vcur, AV(:, colL), sLeft);
+    TBt = globalInner(Wcur, BtW(:, colR), sRight);
+    if size(TA, 1) ~= blockCount || size(TBt, 1) ~= blockCount
+        error("revision:EGAExpInternal", "Projected dimension mismatch.");
+    end
+    e = [leftInitCoeff; zeros(blockCount - 2, 1)];
+    f = [rightInitCoeff; zeros(blockCount - 2, 1)];
     forcing = e * f.';
     Ystar = sylvester(TA, TBt.', -forcing);
-    [candidate, residual] = reconstructTrajectory(A, B, C, V, W, ...
-        TA, TBt, Ystar, forcing, times, size(E, 2));
+    [candidate, residual] = reconstructTrajectory(A, B, C, Vcur, Wcur, ...
+        TA, TBt, Ystar, forcing, times, sLeft);
     residualHistory(step) = residual;
     lastTrajectory = candidate;
     lastResidual = residual;
@@ -47,7 +102,9 @@ for step = 1:stepCount
         break
     end
     if toc(totalTimer) > options.maxWallTime
-        lastResidual = Inf;
+        residualHistory = residualHistory(1:lastStep);
+        leftUsed = leftBlocks(1:lastStep);
+        rightUsed = rightBlocks(1:lastStep);
         trajectory = lastTrajectory;
         meta = struct( ...
             "method", "EGA-exp-global", ...
@@ -59,8 +116,8 @@ for step = 1:stepCount
             "stoppingResidual", residual, ...
             "stationaryResidual", NaN, ...
             "arnoldiSteps", lastStep, ...
-            "leftBasisDimension", 2 * lastStep * size(E, 2), ...
-            "rightBasisDimension", 2 * lastStep * size(F, 2), ...
+            "leftBasisDimension", 2 * lastStep * sLeft, ...
+            "rightBasisDimension", 2 * lastStep * sRight, ...
             "iterationOrBasisDimension", 2 * lastStep, ...
             "basisSeconds", basisSeconds, ...
             "totalSeconds", toc(totalTimer), ...
@@ -70,12 +127,15 @@ for step = 1:stepCount
             "projectedRightDimension", size(lastTBt, 1), ...
             "reducedSteadyState", lastY, ...
             "residualHistory", residualHistory, ...
-            "leftOrthogonalityDefect", basisOrthogonalityDefect(left.blocks, size(E, 2)), ...
-            "rightOrthogonalityDefect", basisOrthogonalityDefect(right.blocks, size(F, 2)));
+            "leftOrthogonalityDefect", basisOrthogonalityDefect(leftUsed, sLeft), ...
+            "rightOrthogonalityDefect", basisOrthogonalityDefect(rightUsed, sRight));
         return
     end
 end
 
+residualHistory = residualHistory(1:lastStep);
+leftUsed = leftBlocks(1:lastStep);
+rightUsed = rightBlocks(1:lastStep);
 ok = lastResidual <= options.residualTolerance;
 trajectory = lastTrajectory;
 meta = struct( ...
@@ -88,8 +148,8 @@ meta = struct( ...
     "stoppingResidual", lastResidual, ...
     "stationaryResidual", NaN, ...
     "arnoldiSteps", lastStep, ...
-    "leftBasisDimension", 2 * lastStep * size(E, 2), ...
-    "rightBasisDimension", 2 * lastStep * size(F, 2), ...
+    "leftBasisDimension", 2 * lastStep * sLeft, ...
+    "rightBasisDimension", 2 * lastStep * sRight, ...
     "iterationOrBasisDimension", 2 * lastStep, ...
     "basisSeconds", basisSeconds, ...
     "totalSeconds", toc(totalTimer), ...
@@ -99,8 +159,8 @@ meta = struct( ...
     "projectedRightDimension", size(lastTBt, 1), ...
     "reducedSteadyState", lastY, ...
     "residualHistory", residualHistory, ...
-    "leftOrthogonalityDefect", basisOrthogonalityDefect(left.blocks, size(E, 2)), ...
-    "rightOrthogonalityDefect", basisOrthogonalityDefect(right.blocks, size(F, 2)));
+    "leftOrthogonalityDefect", basisOrthogonalityDefect(leftUsed, sLeft), ...
+    "rightOrthogonalityDefect", basisOrthogonalityDefect(rightUsed, sRight));
 end
 
 function [A, B, C, X0, times, E, F, options] = validateProblem(problem)
@@ -143,34 +203,24 @@ if ~isscalar(options.maxWallTime) || options.maxWallTime <= 0
 end
 end
 
-function state = buildEGABasis(M, R, maxSteps, breakdownTolerance)
+function [first, omega] = initEGABasis(~, dM, R, breakdownTolerance)
 s = size(R, 2);
-inverseBlock = M \ R;
+inverseBlock = dM \ R;
 [first, omega] = globalQR([R, inverseBlock], s, breakdownTolerance);
-if isempty(first)
-    error("revision:EGAExpBreakdown", "Initial global QR breakdown.");
 end
-blocks = cell(1, maxSteps);
-blocks{1} = first;
-for j = 1:(maxSteps - 1)
-    current = blocks{j};
-    currentForward = current(:, 1:s);
-    currentInverse = current(:, s + 1:2*s);
-    candidate = [M * currentForward, M \ currentInverse];
-    for pass = 1:2
-        for i = 1:j
-            H = globalInner(blocks{i}, candidate, s);
-            candidate = candidate - blocks{i} * kron(H, eye(s));
-        end
+
+function nextBlock = extendEGABasis(M, dM, blocks, j, s, breakdownTolerance)
+current = blocks{j};
+currentForward = current(:, 1:s);
+currentInverse = current(:, s + 1:2*s);
+candidate = [M * currentForward, dM \ currentInverse];
+for pass = 1:2
+    for i = 1:j
+        H = globalInner(blocks{i}, candidate, s);
+        candidate = candidate - blocks{i} * kron(H, eye(s));
     end
-    [nextBlock, ~] = globalQR(candidate, s, breakdownTolerance);
-    if isempty(nextBlock)
-        break
-    end
-    blocks{j + 1} = nextBlock;
 end
-blocks = blocks(~cellfun(@isempty, blocks));
-state = struct("blocks", {blocks}, "initialCoefficient", omega(:, 1));
+[nextBlock, ~] = globalQR(candidate, s, breakdownTolerance);
 end
 
 function [Q, R] = globalQR(U, s, breakdownTolerance)
@@ -190,14 +240,7 @@ end
 function G = globalInner(U, V, s)
 p = size(U, 2) / s;
 q = size(V, 2) / s;
-G = zeros(p, q, "like", U);
-for i = 1:p
-    Ui = U(:, (i-1)*s + (1:s));
-    for j = 1:q
-        Vj = V(:, (j-1)*s + (1:s));
-        G(i, j) = sum(Ui .* Vj, "all");
-    end
-end
+G = reshape(U, size(U, 1) * s, p).' * reshape(V, size(V, 1) * s, q);
 end
 
 function V = concatenateBlocks(blocks)
@@ -207,17 +250,11 @@ for i = 1:numel(blocks)
 end
 end
 
-function H = projectedOperator(M, V, s, blockCount)
-H = globalInner(V, M * V, s);
-if size(H, 1) ~= blockCount
-    error("revision:EGAExpInternal", "Projected dimension mismatch.");
-end
-end
-
 function [trajectory, maxResidual] = reconstructTrajectory(A, B, C, V, W, ...
         TA, TBt, Ystar, forcing, times, s)
 trajectory = zeros(size(A, 1), size(B, 1), numel(times));
 maxResidual = 0;
+normC = max(norm(C, "fro"), eps);
 for k = 1:numel(times)
     EA = expm(TA * times(k));
     EB = expm(TBt * times(k));
@@ -227,20 +264,16 @@ for k = 1:numel(times)
     Xdot = assemble(V, W, Ydot, s);
     trajectory(:, :, k) = X;
     residual = Xdot - A * X - X * B - C;
-    maxResidual = max(maxResidual, norm(residual, "fro") / max(norm(C, "fro"), eps));
+    maxResidual = max(maxResidual, norm(residual, "fro") / normC);
 end
 end
 
 function X = assemble(V, W, Y, s)
-leftBlocks = size(V, 2) / s;
-rightBlocks = size(W, 2) / s;
-X = zeros(size(V, 1), size(W, 1), "like", Y);
-for i = 1:leftBlocks
-    Vi = V(:, (i-1)*s + (1:s));
-    for j = 1:rightBlocks
-        Wj = W(:, (j-1)*s + (1:s));
-        X = X + Vi * (Y(i, j) * Wj.');
-    end
+K = kron(Y, eye(s, "like", Y));
+if size(V, 1) >= size(W, 1)
+    X = V * (K * W.');
+else
+    X = (V * K) * W.';
 end
 end
 

@@ -1,15 +1,16 @@
 function run_r3_unify_all(runMode)
 %RUN_R3_UNIFY_ALL Unified MATLAB R2026b experiment suite for Sections 5.1-5.3, 5.6, 5.7.
-%   runMode: 'all' (default), 'u123', 'u45', 'u5', 'u5_small', 'u5_large', or 'u5_n1'.
-%   Generates data/r3_unified_all.mat using the single unified Algorithm 1
+%   runMode: 'all' (default), 'u123', 'u12_ega', 'u45', 'u5', 'u5_small', 'u5_large', or 'u5_n1'.
+%   Generates data/results/r3_unified_all.mat using the single unified Algorithm 1
 %   (solveUnifiedCayleySMDE.m) with single-LU Cayley formation, fast
 %   O((l+m)log(l+m)) shift selection, exact phi(q) bounds, and scale-invariant
 %   relative target tau_rel.
 if nargin < 1 || isempty(runMode), runMode = 'all'; end
 runMode = lower(char(string(runMode)));
-doU123 = strcmp(runMode, 'all') || strcmp(runMode, 'u123');
-doU4   = strcmp(runMode, 'all') || strcmp(runMode, 'u45');
-doU5   = strcmp(runMode, 'all') || strcmp(runMode, 'u45') || strcmp(runMode, 'u5') || strcmp(runMode, 'u5_small') || strcmp(runMode, 'u5_large') || strcmp(runMode, 'u5_n1');
+doU123   = strcmp(runMode, 'all') || strcmp(runMode, 'u123');
+doU12Ega = strcmp(runMode, 'u12_ega');
+doU4     = strcmp(runMode, 'all') || strcmp(runMode, 'u45');
+doU5     = strcmp(runMode, 'all') || strcmp(runMode, 'u45') || strcmp(runMode, 'u5') || strcmp(runMode, 'u5_small') || strcmp(runMode, 'u5_large') || strcmp(runMode, 'u5_n1');
 onlyU5Small = strcmp(runMode, 'u5_small');
 onlyU5Large = strcmp(runMode, 'u5_large');
 onlyU5N1    = strcmp(runMode, 'u5_n1');
@@ -32,6 +33,112 @@ fprintf('=== MATLAB %s — Unified R2026b Suite (mode=%s) ===\n', version, runMo
 
 optsU1 = struct('tolMode','relative','useFastShift',true,'useExactRho',true,'earlyStop',true,'maxSeriesOrder',100000);
 optsU1D = optsU1; optsU1D.residualContinue = true;
+
+if doU12Ega
+% =========================================================================
+% Targeted refresh: ONLY EGA-exp entries in Exp U1 (Table 5.1) & Exp U2 (Table 5.2)
+% =========================================================================
+fprintf('\n=== Targeted EGA-exp Refresh (Exp U1 + Exp U2) ===\n');
+p100 = makeLehmerMinijR2(100, 80, 1e-12);
+Xref100 = makeSymEigRef(p100);
+p100.egaExpOptions = struct('maxSteps', 30, 'residualTolerance', 1e-8, 'maxWallTime', 300);
+for camp = 1:2
+    if camp == 1, cname = 'primary'; else, cname = 'reproduction'; end
+    runMethodU(p100, 'ega_exp', optsU1, optsU1D); % 1 warm-up
+    nCalls = 5; ts = zeros(nCalls, 1); maxRfd = 0; maxRes = 0;
+    for k = 1:nCalls
+        [Xk, info] = runMethodU(p100, 'ega_exp', optsU1, optsU1D);
+        ts(k) = info.t_total;
+        maxRfd = max(maxRfd, computeRFDF(Xk, Xref100));
+        maxRes = max(maxRes, info.res);
+    end
+    tc = tinv0975(nCalls - 1);
+    mu = mean(ts); sd = std(ts, 0); v = var(ts, 0);
+    hw = tc * sd / sqrt(nCalls);
+    qs = prctileLocal(ts, [25, 50, 75]);
+    rec = struct('nCalls', nCalls, 'mean', mu, 'sd', sd, 'var', v, ...
+        'ciLow', mu - hw, 'ciHigh', mu + hw, 'q1', qs(1), 'med', qs(2), 'q3', qs(3), ...
+        'maxRfd', maxRfd, 'maxRes', maxRes, 'samples', ts);
+    u.expU1.(cname).ega_exp = rec;
+    fprintf('  U1 %-12s ega_exp (N=%d): mean=%.4f sd=%.4f var=%.4e CI=[%.4f,%.4f] med=%.4f [%.4f,%.4f] | RFD=%.4e res=%.4e\n', ...
+        cname, nCalls, mu, sd, v, mu - hw, mu + hw, qs(2), qs(1), qs(3), maxRfd, maxRes);
+end
+
+caseNamesEga = [
+    "scaling_20x16_r2_T2", "scaling_35x28_r2_T2", "scaling_55x44_r2_T2", ...
+    "scaling_80x64_r2_T2", "scaling_115x92_r2_T2", "scaling_160x128_r2_T2", ...
+    "scaling_320x256_r2_T2", "scaling_640x512_r2_T2"];
+lmEga = prod(u.expU2.sizes, 2);
+for camp = 1:2
+    if camp == 1
+        cname = 'primary'; cIdx = 1:numel(caseNamesEga);
+    else
+        cname = 'reproduction'; cIdx = numel(caseNamesEga):-1:1;
+    end
+    fprintf('  -- U2 EGA-exp campaign: %s --\n', cname);
+    for ci = cIdx
+        p = buildScalingCase(caseNamesEga(ci));
+        p.seriesTolerance = 1e-10;
+        l = size(p.A, 1); m = size(p.B, 1);
+        p.egaExpOptions = struct('maxSteps', 30, 'residualTolerance', 1e-8, 'maxWallTime', 60);
+        Xref = makeSymEigRef(p);
+        nWarm = 1; nReps = 5;
+        if l >= 320, nReps = 3; end
+        status = "OK"; ts = nan(nReps, 1);
+        maxRfd = NaN; maxRes = NaN; nVal = NaN; rVal = NaN;
+        try
+            for w = 1:nWarm
+                [~, iw] = runMethodU(p, 'ega_exp', optsU1, optsU1D);
+                if isfield(iw, 'status') && iw.status == "TLE"
+                    status = "TLE"; break;
+                end
+            end
+            if status ~= "TLE"
+                maxRfd = 0; maxRes = 0;
+                for k = 1:nReps
+                    [Xk, info] = runMethodU(p, 'ega_exp', optsU1, optsU1D);
+                    if isfield(info, 'status') && info.status == "TLE"
+                        status = "TLE"; break;
+                    end
+                    if isfield(info, 'status') && info.status ~= "OK"
+                        status = string(info.status);
+                    end
+                    ts(k) = info.t_total;
+                    maxRfd = max(maxRfd, computeRFDF(Xk, Xref));
+                    maxRes = max(maxRes, info.res);
+                    nVal = info.n; rVal = info.r;
+                end
+            end
+        catch ME
+            status = "ERR";
+            fprintf('    ERR %dx%d ega_exp: %s\n', l, m, ME.message);
+        end
+        if status == "TLE" || status == "ERR"
+            medT = NaN;
+        else
+            medT = median(ts);
+        end
+        u.expU2.(cname){ci, 4} = struct('l', l, 'm', m, 'method', 'ega_exp', ...
+            'status', char(status), 'medTime', medT, 'samples', ts, ...
+            'maxRfd', maxRfd, 'maxRes', maxRes, 'q', NaN, 'n', nVal, 'r', rVal, 'phi', NaN);
+        fprintf('    %3dx%-3d ega_exp  : %-14s med=%8.4f s | steps=%2g | RFD=%.4e res=%.4e\n', ...
+            l, m, char(status), medT, nVal, maxRfd, maxRes);
+    end
+    tvec = nan(numel(caseNamesEga), 1);
+    for ci = 1:numel(caseNamesEga)
+        rec = u.expU2.(cname){ci, 4};
+        if strcmp(rec.status, 'OK'), tvec(ci) = rec.medTime; end
+    end
+    ok = isfinite(tvec) & tvec > 0;
+    if nnz(ok) >= 2
+        pf = polyfit(log(lmEga(ok)), log(tvec(ok)), 1);
+        u.expU2.slopes.(cname)(4) = pf(1);
+    end
+    fprintf('    Slope (OK only, %s) ega_exp = %.4f (n=%d)\n', cname, u.expU2.slopes.(cname)(4), nnz(ok));
+end
+save(outPath, 'u', '-v7.3');
+fprintf('=== Saved targeted EGA-exp refresh to %s ===\n', outPath);
+end % doU12Ega
 
 if doU123
 % =========================================================================
@@ -132,10 +239,6 @@ for camp = 1:2
             if isLarge && (strcmp(mn, 'term') || strcmp(mn, 'ega_exp') || strcmp(mn, 'eba_exp'))
                 nReps = 3;
             end
-            if l == 640 && strcmp(mn, 'ega_exp')
-                % Single probe with 60-s wall cap
-                nWarm = 0; nReps = 1;
-            end
             status = "OK";
             ts = nan(nReps, 1);
             maxRfd = NaN; maxRes = NaN; qVal = NaN; nVal = NaN; rVal = NaN; phiVal = NaN;
@@ -146,12 +249,15 @@ for camp = 1:2
                         status = "TLE"; break;
                     end
                 end
-                if status == "OK"
+                if status ~= "TLE"
                     maxRfd = 0; maxRes = 0;
                     for k = 1:nReps
                         [Xk, info] = runMethodU(p, mn, optsU1, optsU1D);
                         if isfield(info, 'status') && info.status == "TLE"
                             status = "TLE"; break;
+                        end
+                        if isfield(info, 'status') && info.status ~= "OK"
+                            status = string(info.status);
                         end
                         ts(k) = info.t_total;
                         maxRfd = max(maxRfd, computeRFDF(Xk, Xref));
@@ -163,10 +269,10 @@ for camp = 1:2
                 status = "ERR";
                 fprintf('    ERR %dx%d %s: %s\n', l, m, mn, ME.message);
             end
-            if status == "OK"
-                medT = median(ts);
-            else
+            if status == "TLE" || status == "ERR"
                 medT = NaN;
+            else
+                medT = median(ts);
             end
             data{ci, mi} = struct('l', l, 'm', m, 'method', mn, 'status', char(status), ...
                 'medTime', medT, 'samples', ts, 'maxRfd', maxRfd, 'maxRes', maxRes, ...
@@ -574,11 +680,11 @@ for di = 1:size(u5Defs, 1)
             tag, l, m, T, rec.q, rec.phi, rec.n, rec.r, rec.rc, nWarm, nReps, ...
             rec.tT, rec.sdT, rec.renT, rec.tB, rec.sdB, rec.renB, rec.tD, rec.sdD, rec.renD, rec.statusD, rec.tS, rec.sdS, rec.renS);
 
-        % Save error histories for N1, NN1, M1 (Figs. 5.9-5.11)
+        % Save error histories for N1, NN1, M1 (Figs. 5.6-5.8)
         if ismember(tag, {'N1', 'NN1', 'M1'})
             key = sprintf('%s_T%d', tag, T);
             hRec = struct('t', t(2:end), 'term', histT, 'block', histB, 'doubling', histD);
-            % Also compute matrix-form BDF2, ROS2, ode15s/ode23tb/ode45 for Figs. 5.9-5.11 & Table 5.10
+            % Also compute matrix-form BDF2, ROS2, ode15s/ode23tb/ode45 for Figs. 5.6-5.8 & Table 5.10
             hBdf = 0.1; if T == 10, hBdf = 0.2; end
             dtOut = T / N;
             nSub = max(1, round(dtOut / hBdf));
@@ -589,7 +695,7 @@ for di = 1:size(u5Defs, 1)
             hRec.bdf = histBdf; hRec.ros = histRos;
             hRec.bdfT = tBdf; hRec.bdfRen = renBdf;
             hRec.rosT = tRos; hRec.rosRen = renRos;
-            % ODE solvers with 30-s guard (median of 5 after 1 warm-up if < 2s)
+            % ODE solvers with 30-s guard (median of 5 after 2 warm-ups if < 2s)
             [t45, r45, h45, n45] = runRepeatedOde(p, 'ode45', 1e-11, 1e-12, 30, Xref);
             [t15, r15, h15, n15] = runRepeatedOde(p, 'ode15s', 1e-11, 1e-12, 30, Xref);
             [t23, r23, h23, n23] = runRepeatedOde(p, 'ode23tb', 1e-11, 1e-12, 30, Xref);
