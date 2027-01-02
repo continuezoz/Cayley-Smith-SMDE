@@ -76,6 +76,7 @@ else
     if isempty(eigA)
         if shiftSpectra == "arnoldi" && l > arnoldiSteps + 2
             eigA = arnoldiRitz(A, arnoldiSteps);
+            if any(real(eigA) >= 0), eigA = eig(A); end
         else
             eigA = eig(A);
         end
@@ -83,6 +84,7 @@ else
     if isempty(eigB)
         if shiftSpectra == "arnoldi" && m > arnoldiSteps + 2
             eigB = arnoldiRitz(B, arnoldiSteps);
+            if any(real(eigB) >= 0), eigB = eig(B); end
         else
             eigB = eig(B);
         end
@@ -286,7 +288,7 @@ else
                     if stopped
                         break;
                     end
-                    if r < rMax || residualContinue
+                    if r < rMax
                         Ak = Ak * Ak;
                         Bk = Bk * Bk;
                         matMultCount = matMultCount + 2;
@@ -297,8 +299,14 @@ else
                 if residualContinue
                     bestX = X;
                     bestRes = norm(origA * X + X * origB + origC, 'fro') / normOrigC;
-                    if rMax == 0 && bestRes > residualTolerance
-                        Ak = Ahat; Bk = Bhat;
+                    if bestRes > residualTolerance
+                        if rMax == 0
+                            Ak = Ahat; Bk = Bhat;
+                        else
+                            Ak = Ak * Ak;
+                            Bk = Bk * Bk;
+                            matMultCount = matMultCount + 2;
+                        end
                     end
                     while bestRes > residualTolerance && continueSteps < maxContinueSteps
                         upd = Ak * X * Bk;

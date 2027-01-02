@@ -36,7 +36,7 @@ set(groot, 'defaultTextFontSize', 9.0);
 set(groot, 'defaultAxesLineWidth', 0.8);
 
 % =========================================================================
-% 1. timing_scaling.pdf (Fig. 5.1) — 8 sizes, Primary / Reproduction
+% 1. timing_scaling.pdf (supplementary diagnostic; values reported in Table 5.2) — 8 sizes, Primary / Reproduction
 % =========================================================================
 u2 = u.expU2;
 lm = prod(u2.sizes, 2);
@@ -87,7 +87,7 @@ lg1.Layout.Tile = 'north';
 exportBoth(fig1, pdfDir, pngDir, 'timing_scaling');
 
 % =========================================================================
-% 2. memory_scaling.pdf (Fig. 5.2) — Peak & Increase, Primary / Repro
+% 2. memory_scaling.pdf (supplementary diagnostic; values reported in Table 5.3) — Peak & Increase, Primary / Repro
 % =========================================================================
 fig2 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 4.6]);
 tl2 = tiledlayout(fig2, 2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
@@ -140,7 +140,7 @@ lg2.Layout.Tile = 'north';
 exportBoth(fig2, pdfDir, pngDir, 'memory_scaling');
 
 % =========================================================================
-% 3. q_sensitivity.pdf (Fig. 5.3) — 4 rows x 3 cols
+% 3. q_sensitivity.pdf (Fig. 5.1) — 4 rows x 3 cols
 % =========================================================================
 u3 = u.expU3;
 scNames = {'real_normal', 'complex_normal', 'mod_nonnormal'};
@@ -204,7 +204,7 @@ lg3.Layout.Tile = 'north';
 exportBoth(fig3, pdfDir, pngDir, 'q_sensitivity');
 
 % =========================================================================
-% 4. tolerance_sensitivity.pdf (Fig. 5.4) — 3 rows x 3 cols
+% 4. tolerance_sensitivity.pdf (supplementary diagnostic; values summarized in Section 5.3) — 3 rows x 3 cols
 % =========================================================================
 fig4 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.4 5.2]);
 tl4 = tiledlayout(fig4, 3, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
@@ -254,7 +254,7 @@ lg4.Layout.Tile = 'north';
 exportBoth(fig4, pdfDir, pngDir, 'tolerance_sensitivity');
 
 % =========================================================================
-% 5-7. Standard error-history figures (Figs. 5.9, 5.10, 5.11)
+% 5-7. Standard error-history figures (Figs. 5.6, 5.7, 5.8)
 % =========================================================================
 histSpecs = {
     'N1',  'normal_ss_error_history';

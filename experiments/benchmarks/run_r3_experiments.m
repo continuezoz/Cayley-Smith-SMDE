@@ -5,7 +5,6 @@ function run_r3_experiments()
 
 root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(genpath(fullfile(root, 'src')));
-mtxDir = fullfile(root, 'data', 'matrices');
 resultsDir = fullfile(root, 'data', 'results');
 if ~exist(resultsDir, 'dir'), mkdir(resultsDir); end
 
@@ -551,7 +550,7 @@ end
 % Exp 4: Audit of 10x48 minij / BCSSTK01 reference floor
 % =========================================================================
 function out = runBenchmarkAudit(root)
-mtxPath = fullfile(mtxDir, 'bcsstk01.mtx');
+mtxPath = fullfile(root, 'data', 'matrices', 'bcsstk01.mtx');
 if ~exist(mtxPath, 'file')
     % Expect bcsstk01.mtx in data/matrices/
     f = dir(fullfile(root, 'data', '**', 'bcsstk01.mtx'));
@@ -641,8 +640,8 @@ As = Aeta - s * eye(12);
 Bs1 = -S{2} + s * eye(2);
 pR1 = struct('A', As, 'B', Bs1, 'C', M{2}, 'X0', PiStat{1}, 't', t1, 'seriesTolerance', 1e-12);
 pR1orig = struct('A', Aeta, 'B', -S{2}, 'C', M{2}, 'X0', PiStat{1}, 't', t1, 'seriesTolerance', 1e-12);
-optsOld = struct('useExactRho', false, 'origA', Aeta, 'origB', -S{2}, 'origC', M{2}, 'earlyStop', false, 'tolMode', 'absolute');
-optsNew = struct('useExactRho', true, 'origA', Aeta, 'origB', -S{2}, 'origC', M{2}, 'earlyStop', true, 'tolMode', 'absolute');
+optsOld = struct('useExactRho', false, 'origA', Aeta, 'origB', -S{2}, 'origC', M{2}, 'earlyStop', false, 'tolMode', 'relative');
+optsNew = struct('useExactRho', true, 'origA', Aeta, 'origB', -S{2}, 'origC', M{2}, 'earlyStop', true, 'tolMode', 'relative');
 
 [Pi1_ref, mSyl1] = solveSylvesterExpm(pR1orig);
 [~, mOld1] = solveUnifiedCayleySMDE(pR1, 'block', optsOld);
