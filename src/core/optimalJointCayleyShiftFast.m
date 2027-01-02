@@ -161,18 +161,34 @@ for t = 1:nCheck
     end
 end
 % Handle case where rounding slightly shifted active branch around a kink
+% using O(log(l+m)) local envelope-neighborhood checks per tie, followed by
+% one exact full-spectrum verification to preserve O((l+m)log(l+m)) worst-case time.
 if nCheck < numel(ord) && phiSorted(nCheck) <= phiSorted(1) * (1 + 1e-13) + 1e-15
-    % Check all exact-minimum ties
     ties = find(phiCand <= phiSorted(1) * (1 + 1e-13) + 1e-15);
+    tieBestPhi = Inf;
+    tieBestIdx = ties(1);
     for t = 1:numel(ties)
         idx = ties(t);
+        xk = candX(idx);
         qk = normQ(idx);
-        phiExact = max(abs((qk + normA) ./ (qk - normA))) * ...
-                   max(abs((qk + normB) ./ (qk - normB)));
-        if phiExact < bestPhi
-            bestPhi = phiExact;
-            bestIdx = idx;
+        posA = activeBranchPos(bpA, nA, xk);
+        posB = activeBranchPos(bpB, nB, xk);
+        idxA = actA(max(1, posA - 1):min(nA, posA + 1));
+        idxB = actB(max(1, posB - 1):min(nB, posB + 1));
+        gA = max(sqrt(max(0, (xk + 2*aA(idxA)*qk + sA(idxA)) ./ (xk - 2*aA(idxA)*qk + sA(idxA)))));
+        gB = max(sqrt(max(0, (xk + 2*aB(idxB)*qk + sB(idxB)) ./ (xk - 2*aB(idxB)*qk + sB(idxB)))));
+        phiLocal = gA * gB;
+        if phiLocal < tieBestPhi
+            tieBestPhi = phiLocal;
+            tieBestIdx = idx;
         end
+    end
+    qk = normQ(tieBestIdx);
+    phiExact = max(abs((qk + normA) ./ (qk - normA))) * ...
+               max(abs((qk + normB) ./ (qk - normB)));
+    if phiExact < bestPhi
+        bestPhi = phiExact;
+        bestIdx = tieBestIdx;
     end
 end
 
@@ -265,8 +281,13 @@ end
 
 function idx = activeBranchAt(bp, act, x)
 % Locate interval bp(p) <= x < bp(p+1) via binary search.
+idx = act(activeBranchPos(bp, numel(act), x));
+end
+
+function pos = activeBranchPos(bp, nAct, x)
+% Locate interval index p with bp(p) <= x < bp(p+1) via binary search.
 lo = 1;
-hi = numel(act);
+hi = nAct;
 while lo < hi
     mid = floor((lo + hi + 1) / 2);
     if bp(mid) <= x
@@ -275,7 +296,7 @@ while lo < hi
         hi = mid - 1;
     end
 end
-idx = act(lo);
+pos = lo;
 end
 
 function vals = solveCubicPositiveRoots(c3, c2, c1, c0)

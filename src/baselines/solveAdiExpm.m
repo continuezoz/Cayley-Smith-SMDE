@@ -3,8 +3,8 @@ function [trajectory, meta, Xstar] = solveAdiExpm(problem, opts)
 %   Uses shifts mu_k in the open right half-plane (Re(mu_k) > 0):
 %     (A - mu_k I) X_{k-1/2} = -C - X_{k-1}(B + mu_k I)
 %     X_k (B - conj(mu_k) I) = -C - (A + conj(mu_k) I) X_{k-1/2}
-%   For negative-real spectra, selects exact Wachspress minimax shifts on
-%   the joint real spectral interval via descending Landen/AGM recurrence
+%   For negative-real spectra, selects joint-interval Wachspress minimax shifts on
+%   the union real spectral interval via descending Landen/AGM recurrence
 %   (Wachspress, 2013). For complex Hurwitz spectra, selects strictly
 %   conjugate-closed Penzl greedy shifts (Penzl, 2000, Algorithm 5.1).
 %   Evaluates the stationary residual once per full conjugate-closed sweep

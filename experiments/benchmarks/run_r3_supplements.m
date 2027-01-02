@@ -180,6 +180,12 @@ u_ff2_full = zeros(1, numel(t2));
 for k = 1:numel(t2), u_ff2_full(k) = ([-nus(3)^2, 0] * expm(S{3}*(t2(k)-300)) * vAt300); end
 u_ff_max = max(abs([u_ff1, u_ff2_full]));
 
+% 2% settling time of |e_y(t)| (rel. peak) after Switch 1 and Switch 2
+idx1_ey = find(abs(ey_as1) > 0.02 * max(abs(ey_as1)), 1, 'last');
+if isempty(idx1_ey), ts1_ey_as = 0; else, ts1_ey_as = t1(min(idx1_ey+1, numel(t1))); end
+idx2_ey = find(abs(ey_as2_full) > 0.02 * max(abs(ey_as2_full)), 1, 'last');
+if isempty(idx2_ey), ts2_ey_as = 0; else, ts2_ey_as = t2(min(idx2_ey+1, numel(t2))) - 300; end
+
 % 2% settling time of ||e(t)||_2 after Switch 1 and Switch 2
 en1_as = vecnorm(e_as1);
 idx1 = find(en1_as > 0.02 * en1_as(1), 1, 'last');
@@ -193,8 +199,8 @@ optsOde = odeset('RelTol', 1e-11, 'AbsTol', 1e-13);
 [~, e1_ode] = ode113(@(~,y) Acl*y, t1, e_as1(:,1), optsOde);
 odeCheckDiff = max(vecnorm(e1_ode.' - e_as1)) / max(vecnorm(e_as1));
 fprintf('CL peak |u_ff| = %.6f | peak|du_fb|/|u_ff| = %.4f\n', u_ff_max, max_du_as / u_ff_max);
-fprintf('CL AS  : max|e_y|=%.5e max|du_fb|=%.5e int(du^2)=%.5f ts1=%.2fs ts2=%.2fs E_pk=%.5e intE=%.5f\n', ...
-    max_ey_as, max_du_as, intDu2_as, ts1_as, ts2_as, max(E_as_cl), intE_as_cl);
+fprintf('CL AS  : max|e_y|=%.5e max|du_fb|=%.5e int(du^2)=%.5f ts1_ey=%.2fs ts2_ey=%.2fs ts1=%.2fs ts2=%.2fs E_pk=%.5e intE=%.5f\n', ...
+    max_ey_as, max_du_as, intDu2_as, ts1_ey_as, ts2_ey_as, ts1_as, ts2_as, max(E_as_cl), intE_as_cl);
 fprintf('CL AS  : du_fb(0+)=%.5e du_fb(300-)=%.5e du_fb(300+)=%.5e du_fb(300.05)=%.5e\n', ...
     du_as1(1), du_as1(end), du_as2_full(1), du_as2_full(2));
 fprintf('CL SMDE: max|e_y|=%.2e max|du_fb|=%.2e int(du^2)=%.2e E_pk=%.5e intE=%.5f\n', ...
@@ -217,6 +223,7 @@ cl = struct('gammaE', gammaE, 'careRel', careRel, 'maxReAct', max(real(eig(Aa - 
     'E_as_cl', E_as_cl, 'E_sm_cl', E_sm_cl, ...
     'intE_as_cl', intE_as_cl, 'intE_sm_cl', intE_sm_cl, ...
     'intDu2_as', intDu2_as, 'intDu2_sm', intDu2_sm, ...
+    'ts1_ey_as', ts1_ey_as, 'ts2_ey_as', ts2_ey_as, ...
     'ts1_as', ts1_as, 'ts2_as', ts2_as, 'odeCheckDiff', odeCheckDiff, ...
     'mode2_max', max(max(abs(eta_as_cl(3:4,:)))));
 
